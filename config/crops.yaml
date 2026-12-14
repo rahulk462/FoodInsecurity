@@ -1,0 +1,54 @@
+# Crop definitions. Every pipeline step takes `--crop <key>` and reads its
+# crop-specific settings from here, so adding a crop means adding a block,
+# not editing code. See docs/methods.md (D-003).
+corn:
+  display_name: Maize (corn)
+  status: active
+  trials:
+    source: g2f                # Genomes to Fields maize GxE trials (CyVerse)
+  nass:
+    commodity_desc: CORN
+    # One Quick Stats query per short_desc per year (keeps each call < 50k rows).
+    short_desc:
+      yield: "CORN, GRAIN - YIELD, MEASURED IN BU / ACRE"
+      area_harvested: "CORN, GRAIN - ACRES HARVESTED"
+      production: "CORN, GRAIN - PRODUCTION, MEASURED IN BU"
+  agronomy:
+    gdd_base_c: 10.0           # 50 F, standard corn GDD base
+    gdd_cap_c: 30.0            # 86 F, standard corn GDD ceiling
+    heat_stress_c: 35.0        # daily max above this counts as a heat-stress day
+    flowering_window_days: 14  # +/- days around mid-silking for stress features
+
+soybeans:
+  display_name: Soybean
+  status: placeholder          # no GxE trial source wired up yet
+  trials:
+    source: null
+  nass:
+    commodity_desc: SOYBEANS
+    short_desc:
+      yield: "SOYBEANS - YIELD, MEASURED IN BU / ACRE"
+      area_harvested: "SOYBEANS - ACRES HARVESTED"
+      production: "SOYBEANS - PRODUCTION, MEASURED IN BU"
+  agronomy:
+    gdd_base_c: 10.0
+    gdd_cap_c: 30.0
+    heat_stress_c: 35.0
+    flowering_window_days: 14
+
+wheat:
+  display_name: Wheat
+  status: placeholder
+  trials:
+    source: null
+  nass:
+    commodity_desc: WHEAT
+    short_desc:
+      yield: "WHEAT - YIELD, MEASURED IN BU / ACRE"
+      area_harvested: "WHEAT - ACRES HARVESTED"
+      production: "WHEAT - PRODUCTION, MEASURED IN BU"
+  agronomy:
+    gdd_base_c: 0.0
+    gdd_cap_c: 26.0
+    heat_stress_c: 32.0
+    flowering_window_days: 10
