@@ -60,6 +60,7 @@ are kept as missing with `suppressed = True` rather than treated as zero, so
 Phase 7 can tell "no corn" from "corn, but undisclosed".
 
 **D-105 (2026-12-14) — Food insecurity: Feeding America Map the Meal Gap.**
+*Superseded by D-107: the request form is skipped for now.*
 County files need a request form, so they are saved by hand to
 `data/manual/feeding_america/` (git-ignored if the license forbids
 redistribution; see open question Q-1). The loader accepts changing column
@@ -71,9 +72,52 @@ per site; `fetch --source manual-check` lists rows not ready to map. Seed rows
 contain only organisation names; addresses are deliberately blank until
 verified.
 
+**D-107 (2026-12-14) — Food insecurity from County Health Rankings, not the MMG request form.**
+County Health Rankings & Roadmaps (CHR) republishes Feeding America's Map the
+Meal Gap county food insecurity rate as measure v139 in its free national
+analytic CSVs, so no request form is needed. We pull CHR releases 2019–2025
+(`rr-fetch --source food-insecurity`) into
+`data/processed/food_insecurity.parquet` (fips, release_year, data_year,
+fi_rate, fi_count, CI). A CHR release carries MMG data from three years
+earlier (2025 release = 2022 data), recorded as `data_year`. Trade-off: CHR
+has the overall rate and count only, no child rate or meal-cost figures, and
+fewer years than the full MMG workbook. The MMG loader (`load_mmg`) is kept in
+case the full workbook is requested later. Q-1 is moot for CHR data (public).
+Caveats seen in the real files: the national median jumps from 0.112 (2024
+release) to 0.142 (2025 release), reflecting the post-pandemic rise and MMG
+method updates, so releases are not a clean time series; use the latest
+release for the overlay. Connecticut rows use the old 8 county FIPS (09001–
+09015), which do not join to TIGER 2023 planning regions; the 2025 release
+also has the planning-region rows. Alaska 02261 (pre-2019 split) appears in
+early releases only.
+
+**D-108 (2026-12-14) — LOCA2 files chosen by name; ~7.4 GB default pull.**
+The real ScienceBase item has no child items and no per-scenario files: all 27
+models and every scenario sit inside six NetCDF files, so the old
+name-pattern/scenario filter matched nothing useful. The file list is now
+explicit in `config/settings.yaml`: the monthly pr/tas/tasmax/tasmin file, the
+annual threshold file (has GDD10 and TXge95F, i.e. days ≥ 35 °C), the monthly
+water-balance file (aet, pet, ET deficit), and the Livneh observed baseline.
+Scenario subsetting moves to Phase 7 when the NetCDFs are opened. Large files
+download from `sciencebase.usgs.gov` (the `downloadUri` in the ScienceBase
+JSON), a different host from `www.sciencebase.gov`.
+
+**D-109 (2026-12-14) — G2F competition release as downloaded.**
+The real release (CyVerse path moved to `/iplant/projects/commons_repo/...`)
+is 18 files, 144 MB: 173,960 plots, 272 environments, 5,205 hybrids,
+2014–2023 training seasons plus 2024 test environments with observed yields.
+Genotypes come as hybrid-level calls (VCF and a 0/1/2 numeric matrix):
+5,899 hybrids × 2,425 SNPs, already filtered by the competition organisers.
+Parent inbreds are listed per plot (`Hybrid_Parent1/2`) and in
+`key_inbreds_G2F_2014-2025.txt`. See Q-3.
+
 ## Open questions
 
 - **Q-1:** Map the Meal Gap terms of use: can the county file be committed, or
   must it stay local? (Default until answered: keep it local.)
 - **Q-2:** Which G2F seasons to include. Default: all seasons in the
   competition release.
+- **Q-3:** The competition genotypes are hybrid-level and pre-filtered to
+  2,425 SNPs. That is enough for GBLUP (Phase 5), but thin for the Phase 6
+  stability GWAS. Default: use them for v1; pull the full G2F inbred GBS
+  release later if the Manhattan plot is too sparse.
