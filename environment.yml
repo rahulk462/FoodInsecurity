@@ -19,4 +19,5 @@ dependencies:
   - pytest>=8
   - pip
   - pip:
+      - sciencebasepy>=2.0   # signed LOCA2 downloads from ScienceBase
       - -e .

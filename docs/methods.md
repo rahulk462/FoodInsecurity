@@ -111,6 +111,16 @@ Genotypes come as hybrid-level calls (VCF and a 0/1/2 numeric matrix):
 Parent inbreds are listed per plot (`Hybrid_Parent1/2`) and in
 `key_inbreds_G2F_2014-2025.txt`. See Q-3.
 
+**D-110 (2026-12-14) — LOCA2 cloud files need a ScienceBase sign-in.**
+The large LOCA2 NetCDFs sit in ScienceBase cloud storage. Their public
+`downloadUri` opens a browser app behind a captcha, so a script cannot use it.
+We use USGS's own `sciencebasepy` client to ask `api.sciencebase.gov` for
+signed S3 links, authenticated with the user's ScienceBase API key (JSON from
+ScienceBase Manager's "Copy API Key", stored as the `SCIENCEBASE_TOKEN`
+environment variable, never committed). Small files still download directly.
+The manifest records the stable catalog URL, not the expiring signed link.
+Downloads that come back as an HTML page are now rejected and deleted.
+
 ## Open questions
 
 - **Q-1:** Map the Meal Gap terms of use: can the county file be committed, or

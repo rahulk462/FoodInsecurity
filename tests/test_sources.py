@@ -46,17 +46,33 @@ def test_parse_propfind():
     assert entries[1].size == 2048
 
 
-def test_loca2_select_and_url():
+def test_loca2_select_and_cloud_flag():
     files = [
-        {"name": "a.nc", "url": "https://www.sciencebase.gov/x", "downloadUri": "https://sciencebase.usgs.gov/d/a"},
-        {"name": "meta.txt", "url": "https://www.sciencebase.gov/catalog/file/get/y"},
+        {"name": "a.nc", "pathOnDisk": "__s3__", "url": "https://sciencebase.usgs.gov/manager/item/x/file/y"},
+        {"name": "meta.txt", "url": "https://www.sciencebase.gov/catalog/file/get/y?f=__disk__aa"},
     ]
     chosen = loca2.select(files, ["meta.txt", "a.nc"])
     assert [f["name"] for f in chosen] == ["meta.txt", "a.nc"]
-    assert loca2.file_url(chosen[0]).startswith("https://www.sciencebase.gov/")
-    assert loca2.file_url(chosen[1]) == "https://sciencebase.usgs.gov/d/a"
+    assert [loca2.is_cloud(f) for f in chosen] == [False, True]
     with pytest.raises(KeyError):
         loca2.select(files, ["missing.nc"])
+
+
+def test_loca2_needs_token(monkeypatch):
+    monkeypatch.delenv(loca2.TOKEN_ENV, raising=False)
+    with pytest.raises(RuntimeError, match="SCIENCEBASE_TOKEN"):
+        loca2.signed_links("item", ["a.nc"])
+
+
+def test_html_page_is_not_a_payload(tmp_path):
+    from resilient_roots.data.http import _looks_like_payload
+
+    page = tmp_path / "x.nc"
+    page.write_bytes(b"<!DOCTYPE html><html>captcha</html>")
+    assert not _looks_like_payload(page, "application/octet-stream")
+    data = tmp_path / "y.nc"
+    data.write_bytes(b"CDF\x01")
+    assert _looks_like_payload(data, "application/x-netcdf")
 
 
 CHR_CSV = """State FIPS Code,County FIPS Code,5-digit FIPS Code,Name,Release Year,Food Insecurity raw value,Food Insecurity numerator,Food Insecurity CI low,Food Insecurity CI high
