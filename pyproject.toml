@@ -14,7 +14,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-climate = ["xarray", "netcdf4"]
+climate = ["xarray", "netcdf4", "sciencebasepy>=2.0"]
 dev = ["pytest>=8"]
 
 [project.scripts]

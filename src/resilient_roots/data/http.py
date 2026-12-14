@@ -48,6 +48,17 @@ def record(path: Path, url: str, source: str, manifest: Path = MANIFEST) -> None
         fh.write(json.dumps(entry) + "\n")
 
 
+def _looks_like_payload(path: Path, content_type: str) -> bool:
+    """Catch HTML pages (sign-in, captcha) saved under a data file name."""
+    if path.suffix.lower() in {".html", ".htm"}:
+        return True
+    if "text/html" in content_type.lower():
+        return False
+    with open(path, "rb") as fh:
+        head = fh.read(512).lstrip().lower()
+    return not (head.startswith(b"<!doctype html") or head.startswith(b"<html"))
+
+
 def download(
     url: str,
     dest: Path,
@@ -57,6 +68,7 @@ def download(
     sess: requests.Session | None = None,
     retries: int = 4,
     timeout: int = 120,
+    record_url: str | None = None,
 ) -> Path:
     """Stream ``url`` to ``dest``; skip if it already exists unless ``overwrite``."""
     if dest.exists() and not overwrite:
@@ -73,7 +85,10 @@ def download(
                     for chunk in r.iter_content(1 << 20):
                         fh.write(chunk)
             tmp.replace(dest)
-            record(dest, url, source)
+            if not _looks_like_payload(dest, r.headers.get("Content-Type", "")):
+                dest.unlink()
+                raise RuntimeError(f"{url} returned a web page, not a data file")
+            record(dest, record_url or url, source)
             print(f"  saved {dest} ({dest.stat().st_size:,} bytes)")
             return dest
         except requests.HTTPError as exc:
