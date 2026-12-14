@@ -121,6 +121,33 @@ environment variable, never committed). Small files still download directly.
 The manifest records the stable catalog URL, not the expiring signed link.
 Downloads that come back as an HTML page are now rejected and deleted.
 
+**D-111 (2026-12-14) — Climate projections from UC San Diego's open LOCA2 server, aggregated by us.**
+ScienceBase sign-in did not work for us (D-110), so the default climate source
+is now the LOCA2 authors' own file server,
+`cirrus.ucsd.edu/~pierce/LOCA2/CONUS_regions_split/`, which needs no sign-in
+and holds the same CMIP6-LOCA2 data the USGS county release was built from.
+We pull the monthly-mean files (tasmax, tasmin, pr) for six models spanning
+low to high climate sensitivity (ACCESS-CM2, CanESM5, EC-Earth3, GFDL-ESM4,
+MIROC6, MPI-ESM1-2-HR; member r1i1p1f1), historical 1950–2014 plus SSP2-4.5
+and SSP5-8.5 to 2100: 1,113 files, about 50 GB, streamed and deleted once
+averaged. County value = mean of the 1/16° cells whose centres fall in the
+county; ~140 counties too small to hold a centre use the nearest cell. The
+10 CONUS regions overlap, so each cell is counted once. Output:
+`data/processed/climate/loca2_county_monthly.parquet` (fips, model, member,
+scenario, year, month, tasmax_c, tasmin_c, pr_mm_day). Trade-offs against the
+USGS release: six models instead of 27 (add names in `config/settings.yaml`
+to widen the spread); no precomputed daily threshold counts (days ≥ 35 °C) or
+water-balance ET deficit, so Phase 4/7 heat and drought terms must come from
+monthly means (e.g. July–August mean tasmax, growing-season precipitation and
+a Hargreaves PET estimate from tasmax/tasmin) or from the 1.1 GB daily files
+for a narrower set of counties. The `west105` region has no tasmin files, so
+some far-western counties lack tasmin; they are outside the corn belt.
+We rejected NASA NEX-GDDP-CMIP6 on AWS: daily global files with one chunk per
+day, so a CONUS subset still downloads whole files (~250 MB each, measured
+at ~3 MB/s), several hundred GB for the same coverage.
+The USGS path still works (`climate.source: usgs`) for anyone with a
+ScienceBase sign-in.
+
 ## Open questions
 
 - **Q-1:** Map the Meal Gap terms of use: can the county file be committed, or

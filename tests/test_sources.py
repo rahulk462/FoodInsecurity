@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -110,3 +111,24 @@ def test_nj_network_template_flags_unverified_rows():
     issues = nj_food_network.validate(df)
     assert len(df) >= 1
     assert (issues["column"] == "verified_on").any()
+
+
+def test_ucsd_file_filters():
+    from resilient_roots.data import loca2_ucsd as u
+
+    assert u.is_monthly_series("pr.X.ssp245.r1i1p1f1.2015-2044.LOCA_16thdeg_v20240915.cent.monthly.nc", "cent")
+    assert u.is_monthly_series("tasmax.X.ssp245.r1i1p1f1.2015-2044.LOCA_16thdeg_v20220413.monthly.cent.nc", "cent")
+    assert not u.is_monthly_series("pr.X.ssp245.r1i1p1f1.2015-2044.LOCA_16thdeg_v20240915.cent.monthly.clim.nc", "cent")
+    assert not u.is_monthly_series("tasmax.X.ssp245.r1i1p1f1.2015-2044.LOCA_16thdeg_v20220413.cent.nc", "cent")
+    assert not u.is_monthly_series("tasmax.X.ssp245.r1i1p1f1.2015-2044.LOCA_16thdeg_v20220413.monthly.west105.nc", "west")
+    periods = [[1991, 2020], [2036, 2065]]
+    assert u.in_periods("a.1950-2014.b", periods) and not u.in_periods("a.2075-2100.b", periods)
+
+
+def test_ucsd_units():
+    from resilient_roots.data import loca2_ucsd as u
+
+    col, v = u.to_units("tasmax", np.array([273.15]), "K")
+    assert col == "tasmax_c" and v[0] == 0
+    col, v = u.to_units("pr", np.array([1 / 86400]), "kg m-2 s-1")
+    assert col == "pr_mm_day" and abs(v[0] - 1) < 1e-9
