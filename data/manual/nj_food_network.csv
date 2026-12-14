@@ -1,0 +1,7 @@
+name,network,type,street,city,state,zip,county_fips,lat,lon,source_url,verified_on,notes
+Community FoodBank of New Jersey,Community FoodBank of New Jersey,food_bank,,,NJ,,,,,,,Main warehouse; fill from the official site and verify
+Elijah's Promise,Elijah's Promise,soup_kitchen,,,NJ,,,,,,,Community kitchen in New Brunswick; confirm type and address
+Food Bank of South Jersey,Food Bank of South Jersey,food_bank,,,NJ,,,,,,,Regional food bank; verify
+Fulfill,Fulfill,food_bank,,,NJ,,,,,,,Monmouth & Ocean counties; verify
+Mercer Street Friends Food Bank,Mercer Street Friends,food_bank,,,NJ,,,,,,,Mercer County; verify
+NORWESCAP Food Bank,NORWESCAP,food_bank,,,NJ,,,,,,,Northwest NJ; verify

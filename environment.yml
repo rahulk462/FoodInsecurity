@@ -1,0 +1,22 @@
+# conda env create -f environment.yml && conda activate resilient-roots
+name: resilient-roots
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pandas>=2.2
+  - numpy>=1.26
+  - scipy>=1.12
+  - scikit-learn>=1.4
+  - statsmodels>=0.14
+  - geopandas>=1.0
+  - pyarrow>=15
+  - matplotlib>=3.8
+  - pyyaml>=6.0
+  - requests>=2.31
+  - netcdf4          # reading LOCA2 county NetCDF summaries
+  - xarray
+  - pytest>=8
+  - pip
+  - pip:
+      - -e .

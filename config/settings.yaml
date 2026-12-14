@@ -1,0 +1,28 @@
+# Project-wide settings (not crop-specific).
+nass:
+  years: [2000, 2024]          # inclusive range of county estimates to pull
+  api_url: https://quickstats.nass.usda.gov/api/api_GET/
+  api_key_env: NASS_API_KEY    # free key: https://quickstats.nass.usda.gov/api
+
+census:
+  tiger_year: 2023             # matches the TIGER vintage used by USGS LOCA2 county summaries
+  county_resolution: 500k      # 500k | 5m | 20m (cartographic boundary files)
+
+g2f:
+  # Pre-cleaned G2F GxE Prediction Competition release (2025 competition, 2024 trials).
+  # DOI 10.25739/78mn-4394
+  webdav_root: https://data.cyverse.org/dav-anon/iplant/home/shared/commons_repo/curated/GenomesToFields_GenotypeByEnvironment_PredictionCompetition_2025/
+  folders: [Training_data, Testing_data]
+  top_files: [readme.txt, COMPETITION_DATA_README.docx]
+
+climate:
+  # CMIP6-LOCA2 county spatial summaries (USGS), DOI 10.5066/P1N9IRWC
+  sciencebase_item: 673d0719d34e6b795de6b593
+  scenarios: [ssp245, ssp585]
+  periods:
+    baseline: [1991, 2020]
+    mid_century: [2036, 2065]
+    late_century: [2070, 2099]
+
+new_jersey:
+  state_fips: "34"
