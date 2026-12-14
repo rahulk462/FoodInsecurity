@@ -1,15 +1,17 @@
-"""Feeding America Map the Meal Gap (MMG) county food insecurity rates.
+"""County food insecurity rates.
 
-MMG county files are distributed through a request form, so this module does
-not download anything. Request the data at
-https://www.feedingamerica.org/research/map-the-meal-gap/by-county
-and save the workbook under ``data/manual/feeding_america/``.
+Primary source (D-107): County Health Rankings & Roadmaps (CHR) national
+analytic CSVs. Their "Food Insecurity" measure (v139) is Feeding America's
+Map the Meal Gap (MMG) county rate, republished each year with no request
+form. ``fetch`` downloads the releases listed in config/settings.yaml and
+``build`` writes ``data/processed/food_insecurity.parquet`` with columns:
+fips, release_year, data_year, fi_rate, fi_count, fi_ci_low, fi_ci_high.
 
-Fallback without the form: County Health Rankings republishes the MMG county
-food insecurity rate in its annual national CSV (see docs/data_sources.md).
-
-Column names change between MMG releases, so ``load`` matches them loosely
-and normalises to: fips, year, fi_rate, fi_count, child_fi_rate.
+Optional upgrade: the full MMG workbook (child rates, more years) needs a
+request form at https://www.feedingamerica.org/research/map-the-meal-gap/by-county.
+If you get it, save it under ``data/manual/feeding_america/`` and read it with
+``load_mmg``; column names change between MMG releases, so it matches them
+loosely and normalises to: fips, year, fi_rate, fi_count, child_fi_rate.
 """
 from __future__ import annotations
 
@@ -18,9 +20,74 @@ from pathlib import Path
 
 import pandas as pd
 
-from resilient_roots.config import MANUAL_DIR
+from resilient_roots.config import MANUAL_DIR, PROCESSED_DIR, RAW_DIR, settings
+from resilient_roots.data.http import download, session
 
 MMG_DIR = MANUAL_DIR / "feeding_america"
+CHR_DIR = RAW_DIR / "food_insecurity" / "chr"
+CHR_SOURCE = "county_health_rankings"
+OUTPUT = PROCESSED_DIR / "food_insecurity.parquet"
+
+
+# --- County Health Rankings (primary) ------------------------------------
+
+def chr_url(release: int, cfg: dict | None = None) -> str:
+    cfg = cfg or settings()["food_insecurity"]
+    return cfg["chr_base_url"].rstrip("/") + cfg["chr_releases"][release]
+
+
+def fetch(overwrite: bool = False, releases: list[int] | None = None) -> list[Path]:
+    cfg = settings()["food_insecurity"]
+    sess = session()
+    paths = []
+    for rel in releases or sorted(cfg["chr_releases"]):
+        dest = CHR_DIR / f"chr_analytic_{rel}.csv"
+        paths.append(download(chr_url(rel, cfg), dest, CHR_SOURCE, overwrite=overwrite, sess=sess))
+    return paths
+
+
+def read_chr(path: Path, measure: str = "v139", lag: int = 3) -> pd.DataFrame:
+    """One CHR analytic CSV -> tidy county rows for ``measure``.
+
+    Row 1 of the file holds long labels, row 2 the variable codes we key on.
+    State (xx000) and national (00000) rows are dropped. Counties where CHR
+    reports no value are kept with fi_rate = NaN so gaps stay visible.
+    """
+    df = pd.read_csv(path, header=1, dtype=str, low_memory=False)
+    need = ["fipscode", "year", f"{measure}_rawvalue"]
+    if not set(need) <= set(df.columns):
+        raise ValueError(f"{path.name}: missing {set(need) - set(df.columns)}")
+    out = pd.DataFrame({
+        "fips": df["fipscode"].str.strip().str.zfill(5),
+        "release_year": pd.to_numeric(df["year"], errors="coerce").astype("Int64"),
+        "fi_rate": pd.to_numeric(df[f"{measure}_rawvalue"], errors="coerce"),
+        "fi_count": pd.to_numeric(df.get(f"{measure}_numerator"), errors="coerce"),
+        "fi_ci_low": pd.to_numeric(df.get(f"{measure}_cilow"), errors="coerce"),
+        "fi_ci_high": pd.to_numeric(df.get(f"{measure}_cihigh"), errors="coerce"),
+    })
+    out = out[out["fips"].str.fullmatch(r"\d{5}") & ~out["fips"].str.endswith("000")]
+    out["data_year"] = out["release_year"] - lag
+    cols = ["fips", "release_year", "data_year", "fi_rate", "fi_count", "fi_ci_low", "fi_ci_high"]
+    return out[cols].reset_index(drop=True)
+
+
+def build(paths: list[Path] | None = None) -> Path:
+    cfg = settings()["food_insecurity"]
+    paths = paths or sorted(CHR_DIR.glob("chr_analytic_*.csv"))
+    if not paths:
+        raise FileNotFoundError(f"No CHR files in {CHR_DIR}; run rr-fetch --source food-insecurity")
+    df = pd.concat([read_chr(p, cfg["chr_measure"], cfg["chr_data_lag_years"]) for p in paths], ignore_index=True)
+    df = df.sort_values(["fips", "release_year"]).reset_index(drop=True)
+    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+    df.to_parquet(OUTPUT, index=False)
+    summary = df.groupby("release_year")["fi_rate"].agg(["count", "median"])
+    print(f"  wrote {OUTPUT} ({len(df):,} county-years)")
+    for yr, r in summary.iterrows():
+        print(f"    release {yr}: {int(r['count']):,} counties with a rate, median {r['median']:.3f}")
+    return OUTPUT
+
+
+# --- Map the Meal Gap workbook (optional, request form) ----------------------
 
 # canonical name -> regexes tried against lower-cased column headers, in order
 COLUMN_PATTERNS = {
@@ -72,7 +139,7 @@ def normalise(df: pd.DataFrame, year: int | None = None) -> pd.DataFrame:
     return out.reset_index(drop=True)
 
 
-def load(path: Path | None = None) -> pd.DataFrame:
+def load_mmg(path: Path | None = None) -> pd.DataFrame:
     """Read every county sheet in the MMG workbook(s) and stack them."""
     paths = [path] if path else sorted(MMG_DIR.glob("*.xlsx")) + sorted(MMG_DIR.glob("*.csv"))
     if not paths:

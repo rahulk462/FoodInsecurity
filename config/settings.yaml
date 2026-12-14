@@ -11,13 +11,23 @@ census:
 g2f:
   # Pre-cleaned G2F GxE Prediction Competition release (2025 competition, 2024 trials).
   # DOI 10.25739/78mn-4394
-  webdav_root: https://data.cyverse.org/dav-anon/iplant/home/shared/commons_repo/curated/GenomesToFields_GenotypeByEnvironment_PredictionCompetition_2025/
+  webdav_root: https://data.cyverse.org/dav-anon/iplant/projects/commons_repo/curated/GenomesToFields_GenotypeByEnvironment_PredictionCompetition_2025/
   folders: [Training_data, Testing_data]
   top_files: [readme.txt, COMPETITION_DATA_README.docx]
 
 climate:
   # CMIP6-LOCA2 county spatial summaries (USGS), DOI 10.5066/P1N9IRWC
   sciencebase_item: 673d0719d34e6b795de6b593
+  # The release is one ScienceBase item with every model and scenario inside
+  # each NetCDF file. Download these by name (sizes are approximate):
+  files:
+    - CMIP6-LOCA2_counties2023.xml                                   # metadata, 20 KB
+    - variable_metadata_and_description.txt                          # variable list, 19 KB
+    - CMIP6-LOCA2_1950-2100_County2023_monthly.nc                    # pr, tas, tasmax, tasmin, 2.3 GB
+    - CMIP6-LOCA2_Thresholds_1950-2100_County2023_annual.nc          # GDD10, TXge95F (35 C), CDD..., 1.9 GB
+    - CMIP6-LOCA2_MWBM_1950-2100_County2023_monthly.nc               # aet, pet, ET deficit, 3.1 GB
+    - CMIP6-LOCA2_bias_correction_data_Livneh2021_1915-2018_County2023_monthly.nc  # observed baseline, 35 MB
+  # Also available, not pulled by default: CMIP6-LOCA2_Thresholds_1950-2100_County2023_monthly.nc (2.4 GB)
   scenarios: [ssp245, ssp585]
   periods:
     baseline: [1991, 2020]
@@ -26,3 +36,25 @@ climate:
 
 new_jersey:
   state_fips: "34"
+
+food_insecurity:
+  # County Health Rankings & Roadmaps (CHR) national analytic CSVs. Measure v139
+  # "Food Insecurity" is Feeding America Map the Meal Gap, republished per county.
+  # Free download, no request form. See docs/methods.md D-107.
+  source: chr
+  chr_measure: v139
+  chr_base_url: https://www.countyhealthrankings.org
+  # release year -> path. Paths are not regular, so they are listed explicitly
+  # (from /health-data/methodology-and-sources/data-documentation and
+  #  .../national-data-documentation-2010-2022).
+  chr_releases:
+    2019: /sites/default/files/media/document/analytic_data2019.csv
+    2020: /sites/default/files/media/document/analytic_data2020_0.csv
+    2021: /sites/default/files/media/document/analytic_data2021.csv
+    2022: /sites/default/files/media/document/analytic_data2022.csv
+    2023: /sites/default/files/media/document/analytic_data2023_0.csv
+    2024: /sites/default/files/media/document/analytic_data2024.csv
+    2025: /sites/default/files/media/document/analytic_data2025_v3.csv
+  # A CHR release reports Map the Meal Gap data from three years earlier
+  # (2025 release = MMG 2022 data).
+  chr_data_lag_years: 3

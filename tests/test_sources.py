@@ -1,4 +1,5 @@
 import pandas as pd
+import pytest
 
 from resilient_roots.config import load_crop
 from resilient_roots.data import food_insecurity, g2f, loca2, nass, nj_food_network, tiger
@@ -45,15 +46,35 @@ def test_parse_propfind():
     assert entries[1].size == 2048
 
 
-def test_loca2_select():
+def test_loca2_select_and_url():
     files = [
-        {"name": "counties_tasmax_ssp245.nc"},
-        {"name": "counties_tasmax_ssp370.nc"},
-        {"name": "counties_pr_historical.nc"},
-        {"name": "README.xml"},
+        {"name": "a.nc", "url": "https://www.sciencebase.gov/x", "downloadUri": "https://sciencebase.usgs.gov/d/a"},
+        {"name": "meta.txt", "url": "https://www.sciencebase.gov/catalog/file/get/y"},
     ]
-    names = [f["name"] for f in loca2.select(files, ["ssp245", "ssp585"], loca2.DEFAULT_PATTERNS)]
-    assert names == ["counties_tasmax_ssp245.nc", "counties_pr_historical.nc"]
+    chosen = loca2.select(files, ["meta.txt", "a.nc"])
+    assert [f["name"] for f in chosen] == ["meta.txt", "a.nc"]
+    assert loca2.file_url(chosen[0]).startswith("https://www.sciencebase.gov/")
+    assert loca2.file_url(chosen[1]) == "https://sciencebase.usgs.gov/d/a"
+    with pytest.raises(KeyError):
+        loca2.select(files, ["missing.nc"])
+
+
+CHR_CSV = """State FIPS Code,County FIPS Code,5-digit FIPS Code,Name,Release Year,Food Insecurity raw value,Food Insecurity numerator,Food Insecurity CI low,Food Insecurity CI high
+statecode,countycode,fipscode,county,year,v139_rawvalue,v139_numerator,v139_cilow,v139_cihigh
+00,000,00000,United States,2025,0.135,44151000,,
+34,000,34000,New Jersey,2025,0.12,1100000,,
+34,011,34011,Cumberland County,2025,0.18,27000,,
+34,013,34013,Essex County,2025,,,,
+"""
+
+
+def test_read_chr(tmp_path):
+    p = tmp_path / "chr.csv"
+    p.write_text(CHR_CSV)
+    out = food_insecurity.read_chr(p, "v139", lag=3)
+    assert list(out["fips"]) == ["34011", "34013"]
+    assert out.loc[0, "fi_rate"] == 0.18 and out.loc[0, "data_year"] == 2022
+    assert pd.isna(out.loc[1, "fi_rate"])
 
 
 def test_food_insecurity_normalise():

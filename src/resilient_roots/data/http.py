@@ -76,6 +76,14 @@ def download(
             record(dest, url, source)
             print(f"  saved {dest} ({dest.stat().st_size:,} bytes)")
             return dest
+        except requests.HTTPError as exc:
+            if exc.response is not None and 400 <= exc.response.status_code < 500:
+                raise RuntimeError(f"HTTP {exc.response.status_code} for {url} (not retried)") from exc
+            wait = 2 ** (attempt + 1)
+            print(f"  {type(exc).__name__} on {url}; retry in {wait}s")
+            time.sleep(wait)
+        except requests.exceptions.ProxyError as exc:
+            raise RuntimeError(f"Proxy refused {url}; is the host allowed in this environment?") from exc
         except requests.RequestException as exc:
             wait = 2 ** (attempt + 1)
             print(f"  {type(exc).__name__} on {url}; retry in {wait}s")
