@@ -419,6 +419,67 @@ environment means around the covariate fit 2.13 Mg/ha (both feed Phase 7
 uncertainty). Per-hybrid main effects and covariate slopes are in
 `hybrid_effects.parquet`; SNP effects in `marker_effects.parquet`.
 
+## Phase 6: Resilience scores
+
+Run: `rr-run --crop corn --step resilience` (`src/resilient_roots/genomics/resilience.py`).
+Outputs in `data/processed/corn/resilience/`: `hybrid_resilience.parquet`,
+`stability_scan.parquet`, `candidate_genes.csv`, `quadrant.png`,
+`manhattan.png` (copies in `docs/figures/`).
+
+**D-601 (2026-12-15) — Finlay–Wilkinson on the stress index, relative to the average hybrid.**
+For each hybrid: (yield − environment mean) = a + b × (stress index − mean).
+b is the hybrid's sensitivity *relative to the average hybrid*: 0 = average,
+positive = holds up better under stress, negative = drops more. Using the
+deviation from the environment mean removes the environment effect, which
+matters because hybrids were tested in different sets of environments. The
+absolute slope (`abs_slope`) adds the common slope of environment means on
+stress: −1.00 Mg/ha per unit of stress index. Adjusted mean yield = grand
+mean + a (yield at average stress). Hybrids need ≥ 8 environments spanning
+≥ 1 unit of stress: 4,512 of 5,887 hybrids qualify.
+
+**D-602 (2026-12-15) — Resilience score = average of z(adjusted mean) and z(shrunk slope).**
+Equal weight on yield and stability. Quadrants split at the medians of
+both. The two components are uncorrelated after shrinkage (r = 0.01), so the
+score is not just yield in disguise.
+
+**D-603 (2026-12-15) — Slopes are shrunk by their precision before ranking.**
+Raw slopes (SD 0.77) are mostly sampling noise: the estimated true-slope
+variance is 0.11 (SD 0.33), against a mean squared standard error ≈ 0.49.
+Without shrinkage the top ranks went to hybrids seen in only 8 environments
+with standard errors of 1–2 Mg/ha. Empirical-Bayes shrinkage multiplies each
+slope by τ²/(τ² + se²). Raw slopes are kept as `fw_slope_raw`.
+
+**D-604 (2026-12-15) — Stability scan: mixed-model (EMMAX-style) single-SNP test.**
+Trait = raw FW slope. A plain regression with 5 PCs was badly inflated
+(genomic control λ = 7.6, hundreds of "hits"): related hybrids share testers
+and were tested in the same environments. The scan therefore uses a
+kinship random effect (VanRaden G) with REML variance ratio plus 3 PCs:
+λ = 0.89, no inflation. SNP heritability of the slope is 0.24.
+**No SNP passes Bonferroni** (p < 2.2 × 10⁻⁵ for 2,243 SNPs); the smallest
+p is 6.7 × 10⁻⁴. Stability looks polygenic at this marker density (see Q-3).
+The top 10 independent peaks (≥ 1 Mb apart) are reported as *suggestive* only.
+
+**D-605 (2026-12-15) — Candidate genes from MaizeGDB B73 v5, ±250 kb.**
+Gene models (`Zm-B73-REFERENCE-NAM-5.0-GMs-GOTerms.csv.gz`, annotation
+Zm00001eb.1) match the genotype coordinates (D-301), so no liftover is
+needed. `download.maizegdb.org` was added to the cloud environment's allowed
+hosts. ±250 kb is roughly the scale of linkage disequilibrium decay in
+temperate maize. 140 genes fall in the windows; with no significant
+peak, these are leads for curiosity, not findings.
+
+| Peak SNP | p | Nearest named gene (v5) | Genes within ±250 kb |
+|---|---|---|---|
+| S7_141756990 | 6.7e-04 | bhlh136 (Zm00001eb317460, 43 kb) | 13 |
+| S5_210261934 | 9.4e-04 | Zm00001d017821 (Zm00001eb252540, 88 kb) | 20 |
+| S9_27837811 | 1.4e-03 | acb2 (Zm00001eb378890, 0 kb) | 14 |
+| S3_38037412 | 1.6e-03 | pzb21 (Zm00001eb127970, 36 kb) | 8 |
+| S6_68175871 | 1.9e-03 | NP_001151357.1 (Zm00001eb268970, 17 kb) | 10 |
+| S4_178069434 | 2.0e-03 | pcna2 (Zm00001eb192050, 38 kb) | 18 |
+| S9_146916548 | 2.1e-03 | gpm1 (Zm00001eb398020, 0 kb) | 14 |
+| S5_162295166 | 2.7e-03 | arid6 (Zm00001eb240740, 92 kb) | 9 |
+| S6_171701195 | 3.8e-03 | rlk10 (Zm00001eb293660, 0 kb) | 26 |
+| S3_171380890 | 3.8e-03 | xat8 (Zm00001eb144500, 0 kb) | 8 |
+
 ## Open questions
 
 - **Q-1:** Map the Meal Gap terms of use: can the county file be committed, or
@@ -427,4 +488,6 @@ uncertainty). Per-hybrid main effects and covariate slopes are in
 - **Q-3:** The competition genotypes are hybrid-level and pre-filtered to
   2,425 SNPs. That is enough for GBLUP (Phase 5), but thin for the Phase 6
   stability GWAS. Default: use them for v1; pull the full G2F inbred GBS
-  release later if the Manhattan plot is too sparse.
+  release later if the Manhattan plot is too sparse. Update (D-604): no
+  significant peak at 2,243 SNPs, so a denser panel is the next step for
+  the genome view.
