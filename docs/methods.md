@@ -338,6 +338,87 @@ Cut points −0.49 and 0.27 (z). Mean environment yield is 10.3, 10.3 and
 155 mm. The index correlates −0.35 with environment mean yield. TXH2 2015–17
 have no weather file and get no index (3 of 261 environments).
 
+## Phase 5: Genomic prediction models
+
+Run: `rr-run --crop corn --step models` (`src/resilient_roots/models/gp.py`,
+≈ 1 min on 4 cores). Outputs in `data/processed/corn/models/`:
+`cv_results.csv` (table below), `cv_folds.csv`, `hybrid_effects.parquet`,
+`marker_effects.parquet`, `final_model.json`.
+
+**D-501 (2026-12-15) — One record per hybrid × environment; deviations from the environment mean.**
+97,960 records (the 3 environments without weather are left out), 5,887
+hybrids, 258 environments. Genetic models predict the deviation from the
+environment mean; the environment mean comes from the training data (known
+environment) or is predicted (new environment).
+
+**D-502 (2026-12-15) — GBLUP in marker form; G×E as SNP principal components × covariates.**
+Model A is ridge regression on all 2,243 centred SNPs, which is GBLUP with the
+VanRaden G (D-304). Model B adds a ridge regression of environment means on
+five covariates, used only when the environment is new. Model C adds a
+reaction norm: the top 50 SNP principal components (70% of SNP variance)
+multiplied by the five covariates, i.e. the Jarquín et al. (2014) G∘Ω kernel
+written in feature space. This gives each hybrid a genomic slope on each
+covariate, which Phases 6–7 reuse. Normal equations with separate penalties
+for the SNP and G×E blocks; the SNP block is accumulated per hybrid
+(Z′ diag(n) Z), so 98k records solve in seconds.
+
+**D-503 (2026-12-15) — Covariates are the portable Phase 4 features.**
+Expected heat days at flowering, flowering-window max temperature, water
+deficit, season GDD and flowering-window rain, all from monthly means
+(D-402), so the fitted model can be driven by county projections in Phase 7.
+Daily-only covariates (VPD) are not used, for that reason.
+
+**D-504 (2026-12-15) — Cross-validation.**
+CV1 = 5 folds by hybrid (all records of a test hybrid held out). CV0 = 5
+folds by year (≈ 2 years per fold; whole years held out, which is stricter than
+random environments because sites share weather within a year). CV00 = test
+records whose year *and* hybrid are both held out, trained only on records
+with neither. Penalties are tuned once per scheme on an inner 80/20 hybrid
+split of the first fold's training data (grid λ_g ∈ {0.3…30},
+λ_GE ∈ {3…300}); chosen λ_g = 3. Metric: Pearson r between predicted and
+observed yield within each test environment (≥ 20 test records), averaged
+over environments, and overall RMSE. Seed 2026.
+
+**D-505 (2026-12-15) — Results: what G×E adds.**
+
+| Scheme | Model | Within-env r (± SD over folds) | RMSE (Mg/ha) |
+|---|---|---|---|
+| CV0 | Environment mean only | — (constant within env) | 2.95 |
+| CV0 | Env mean + hybrid mean | 0.330 ± 0.084 | 2.91 |
+| CV0 | A: GBLUP (SNPs) | 0.295 ± 0.079 | 2.89 |
+| CV0 | B: A + env covariates | 0.295 ± 0.079 | 2.74 |
+| CV0 | C: A + B + G×E reaction norm | 0.291 ± 0.081 | 2.75 |
+| CV00 | Environment mean only | — (constant within env) | 2.91 |
+| CV00 | Env mean + hybrid mean | — (constant within env) | 2.91 |
+| CV00 | A: GBLUP (SNPs) | 0.224 ± 0.089 | 2.88 |
+| CV00 | B: A + env covariates | 0.224 ± 0.089 | 2.77 |
+| CV00 | C: A + B + G×E reaction norm | 0.229 ± 0.087 | 2.79 |
+| CV1 | Environment mean only | — (constant within env) | 1.72 |
+| CV1 | Env mean + hybrid mean | — (constant within env) | 1.72 |
+| CV1 | A: GBLUP (SNPs) | 0.312 ± 0.015 | 1.64 |
+| CV1 | B: A + env covariates | 0.312 ± 0.015 | 1.64 |
+| CV1 | C: A + B + G×E reaction norm | 0.334 ± 0.014 | 1.62 |
+
+Reading: genomics predicts unseen hybrids with r ≈ 0.31 within an
+environment, in line with published G2F results. The G×E reaction norm adds
++0.022 (0.312 → 0.334, about 7%) for new hybrids in known environments, and
+nothing measurable when the environment itself is new (CV0, CV00), where the
+error is dominated by not knowing the environment mean: covariates explain
+only 23% of the variance in environment means. Covariates do cut RMSE for new
+environments (2.89 → 2.74 Mg/ha). The hybrid-mean baseline beats GBLUP in CV0
+(0.33 vs 0.29) because the same hybrids were seen in other years; genomics
+matters when the hybrid is new. Caveat: CV1 folds split by hybrid, not by
+parent, so half-sibs of a test hybrid are in training; this matches how the
+model is used here (ranking G2F hybrids) but overstates accuracy for wholly
+new families.
+
+**D-506 (2026-12-15) — Final model for Phases 6–7.**
+Model C refitted on all records with the CV1 penalties (λ_g = 3,
+λ_GE = 300). Residual SD within environment 1.57 Mg/ha; residual SD of
+environment means around the covariate fit 2.13 Mg/ha (both feed Phase 7
+uncertainty). Per-hybrid main effects and covariate slopes are in
+`hybrid_effects.parquet`; SNP effects in `marker_effects.parquet`.
+
 ## Open questions
 
 - **Q-1:** Map the Meal Gap terms of use: can the county file be committed, or
