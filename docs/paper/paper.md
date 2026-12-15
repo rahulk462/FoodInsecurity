@@ -1,10 +1,10 @@
 ---
 title: "Resilient Roots: Linking Genomic Prediction of Corn Stress Tolerance to County Climate Risk and Food Insecurity in the United States"
-author: "Rahul"
+author: "Rahul Kanda"
 date: "December 2026"
 ---
 
-<div class="affil">Independent high school research project · Code and data pipeline: github.com/rahulk462/FoodInsecurity</div>
+<div class="affil">Independent college research project · Code and data pipeline: github.com/rahulk462/FoodInsecurity</div>
 
 <div class="abstract">
 
