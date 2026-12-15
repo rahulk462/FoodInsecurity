@@ -23,6 +23,7 @@ STEPS: dict[str, tuple[str, str, int]] = {
     "nj": ("resilient_roots.nj.layer", "build", 9),
     "reports": ("resilient_roots.reports.county", "build", 10),
     "export": ("resilient_roots.export.static", "build", 11),
+    "tradeoff": ("resilient_roots.analysis.tradeoff", "build", 13),  # extra analysis (D-13xx)
 }
 
 

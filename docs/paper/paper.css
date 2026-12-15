@@ -1,0 +1,31 @@
+@page { size: Letter; margin: 0.85in 0.85in 0.8in 0.85in; }
+html { font-size: 10pt; }
+body { font-family: "Charter", "Georgia", "DejaVu Serif", serif; line-height: 1.42; color: #1a1a1a; max-width: none; margin: 0; padding: 0; }
+header#title-block-header { text-align: center; margin-bottom: 0.4em; }
+h1.title { font-size: 1.62rem; line-height: 1.2; margin: 0 0 0.35em 0; font-weight: 700; }
+p.author { font-size: 1.08rem; margin: 0.1em 0; }
+p.date { font-size: 0.95rem; color: #555; margin: 0.1em 0 0.2em 0; }
+.affil { text-align: center; font-size: 0.9rem; color: #555; margin-bottom: 1.1em; }
+.abstract { border-top: 1px solid #bbb; border-bottom: 1px solid #bbb; padding: 0.6em 0.4em; margin: 0 0 1.2em 0; font-size: 0.95rem; }
+h1 { font-size: 1.22rem; margin: 1.15em 0 0.4em 0; color: #20412f; break-after: avoid; }
+h2 { font-size: 1.04rem; margin: 0.95em 0 0.3em 0; color: #20412f; break-after: avoid; }
+p { margin: 0 0 0.6em 0; text-align: justify; hyphens: auto; }
+figure { margin: 0.8em auto 1em auto; text-align: center; break-inside: avoid; }
+figure img { max-width: 100%; }
+figcaption { font-size: 0.86rem; color: #333; text-align: left; margin-top: 0.3em; line-height: 1.32; }
+.figrow { display: flex; gap: 1.2em; align-items: flex-start; break-inside: avoid; }
+.figrow figure { flex: 1; margin: 0.5em 0; }
+table { border-collapse: collapse; margin: 0.3em auto 1.1em auto; font-size: 0.86rem; break-inside: avoid; }
+th, td { padding: 0.18em 0.6em; text-align: left; }
+thead th { border-top: 1.5px solid #333; border-bottom: 1px solid #333; }
+tbody tr:last-child td { border-bottom: 1.5px solid #333; }
+.table-caption p { font-size: 0.86rem; margin: 0.6em 0 0.15em 0; text-align: left; }
+ul { margin: 0 0 0.6em 0; padding-left: 1.3em; }
+li { margin-bottom: 0.3em; text-align: justify; }
+.refs p { padding-left: 1.6em; text-indent: -1.6em; font-size: 0.88rem; margin-bottom: 0.35em; text-align: left; }
+math { font-size: 1.02em; }
+math[display="block"] { margin: 0.5em 0; }
+code { font-size: 0.88em; }
+col { width: auto !important; }
+table { width: auto !important; }
+.table-caption { break-after: avoid; }

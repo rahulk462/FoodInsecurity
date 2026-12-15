@@ -851,6 +851,103 @@ Deploying to Vercel needs his Vercel account (import the repo, root directory
 `app`, no environment variables) and a domain choice. Steps are in
 `app/README.md`.
 
+## Phase 13 (extra): Does stress resilience cost yield?
+
+Run: `rr-run --crop corn --step tradeoff` (`src/resilient_roots/analysis/tradeoff.py`,
+≈ 1 min). Outputs in `data/processed/corn/discovery/`: `tradeoff_report.json`,
+`rg_robustness.csv`, `rg_year_jackknife.csv`, `rg_placebo.csv`,
+`hybrid_low_high_means.csv`, `tradeoff.png`, `stability_value.png` (copies in
+`docs/figures/phase13_*.png`). Written up in `docs/paper/`.
+
+**D-1301 (2026-12-15) — Question and tests fixed before looking at results.**
+Rahul asked for a new result from the project's own data. Three candidate
+questions were considered: (a) do the hybrids that hold up under stress give
+up yield, and does stress re-rank hybrids; (b) do counties with larger
+projected losses already have worse food access; (c) how strongly yield
+responds to the stress index within a site (year to year) rather than across
+sites. (a) was chosen as the main question because it links the genetics
+(Phases 5–6) to the county projections (Phase 7) and has a clear statistical
+test; (b) and (c) are reported as side checks whatever they show. The tests,
+splits and thresholds below were written into the module before the main
+result was read; none were changed afterwards except adding the within-year
+placebo (D-1303), which was added because the odd/even-year placebo showed
+that year structure alone lowers r_g.
+
+**D-1302 (2026-12-15) — Genetic correlation between low- and high-stress environments.**
+Yield is the hybrid's deviation from the environment mean (as in Phase 6).
+Environments are split at the median stress index (129 / 129). For hybrids
+with ≥ 4 environments in each half (3,144 hybrids),
+r_g = r(mean low, mean high) / √(rel_low · rel_high), where each reliability
+is the Spearman–Brown-corrected correlation between two random halves of the
+hybrid's environments in that class (Falconer 1952; Burdon 1977 type-B
+correlation). 95% interval: 500 bootstrap resamples of hybrids. A simulation
+test checks that the estimator recovers a known r_g (tests/test_tradeoff.py).
+
+**D-1303 (2026-12-15) — Placebos.**
+200 random 50/50 environment splits give r_g centred on 1.00 (95% range
+0.96–1.04), so the estimator is unbiased when the split means nothing.
+A structured split with no stress meaning, odd vs even years, gives
+r_g = 0.90 (0.86–0.93), lower than the stress split: putting a hybrid's two
+classes in different years (seed lots, tester sets, management) re-ranks
+hybrids at least as much as stress does. So the fair comparison for stress is
+*within a year*: hybrid-year units with ≥ 2 environments per class
+(7,185 units), compared with 100 random within-year splits.
+
+**D-1304 (2026-12-15) — Result: stress re-ranks hybrids only slightly; no meaningful trade-off.**
+- r_g (median split) = 0.94 (95% CI 0.91–0.98); within-year 0.95
+  (0.91–0.99) against a within-year placebo of 1.02 (0.96–1.07), one-sided
+  p = 0.04. Stress does cause some re-ranking, but it is small: hybrid
+  rankings under low and high stress are nearly the same.
+- Robust across 9 variants (extreme terciles 0.90, rain-fed only 0.97, PC1
+  0.97, heat features only 0.93, water deficit only 0.98, low vs high
+  environment-mean yield 0.96, ≥ 8 per class 0.96) and a leave-one-year-out
+  jackknife (0.94–0.97). Heat splits re-rank more than water-deficit splits.
+- Hybrids in the top 10% on one half of their low-stress trials kept 89% of
+  their edge under high stress (95% CI 79–101%; 0.89 vs 0.99 Mg/ha on an
+  independent low-stress replicate) and sat at the 78th percentile under high
+  stress on average.
+- Cross-fitted yield level vs stress slope (level from one half of each
+  hybrid's environments, slope from the other; 4,268 hybrids; 20 splits):
+  r = −0.07 (≈ −0.10 to −0.04). Higher-yielding hybrids lose very slightly
+  more under stress; the effect explains < 1% of the variation.
+
+**D-1305 (2026-12-15) — How much is a better stress response worth as the climate warms?**
+Reliability-corrected SD of hybrid yield level: 0.77 Mg/ha. SD of true
+stress slopes: 0.33 Mg/ha per stress unit from Phase 6's Finlay–Wilkinson
+variance (likely an overestimate, because hybrid × year noise is not in the
+slope standard errors), or 0.20 implied by the within-year r_g and the
+1.26-unit gap between the classes' mean stress. A hybrid 1 SD better in slope
+gains SD_b × ΔS against a stress increase ΔS; a hybrid 1 SD better in level
+gains 0.77 everywhere. Using the median projected ΔS for corn counties
+(D-707), a better stress response is worth 14–24% of a better yield level by
+mid-century under moderate emissions, 19–33% under high emissions, 23–39% by
+late century (moderate) and 48–83% by late century (high). Break-even needs a
+stress increase of 2.3–4.0 units, beyond the median projection in every
+scenario. Using the change in stress rather than the absolute county stress
+avoids the LOCA2 vs trial-weather level bias (D-705). Note: the Phase 7
+"most vs least resilient" panel differs by 2.8 Mg/ha in level and 1.27 in
+slope because the resilience score selects partly on slope; that panel
+overstates what slope differences are worth for a typical hybrid choice.
+
+**D-1306 (2026-12-15) — Side checks (reported as found).**
+(c) Within-site sensitivity. Environment-mean yield on the stress index:
+pooled slope −1.01 (SE 0.20, used for projections); with site fixed effects
+−0.38 (0.25, p = 0.13); with site and year fixed effects −0.58 (0.25,
+p = 0.02); SEs clustered by site. Much of the pooled slope comes from
+differences between sites (soils, management, latitude), so the Phase 7 loss
+figures should be read as an upper-middle estimate: with the within-site
+slopes they would be roughly 40–60% as large. Not changed in the pipeline;
+flagged as a limitation.
+(b) Exposure vs food access. Across corn counties, larger projected loss goes
+with a higher share of low-income, low-access residents nationally (Spearman
+0.27 at SSP2-4.5 mid-century, p < 10⁻³⁰), but within states the correlation
+is only 0.07 (and −0.005 at SSP5-8.5 late century). It is a between-region
+pattern (rural Plains counties are both far from supermarkets and in the
+fastest-warming corn areas), not evidence that, within a state, the most
+exposed counties have worse access. Food insecurity itself is not
+consistently related to projected loss (Spearman −0.16 to 0.20 by scenario).
+Not presented as a finding.
+
 ## Open questions
 
 - **Q-1:** Map the Meal Gap terms of use: can the county file be committed, or
