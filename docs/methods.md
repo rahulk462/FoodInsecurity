@@ -556,6 +556,62 @@ are scored as rain-fed (D-405), so irrigated Nebraska/Kansas acreage is
 over-exposed; management, CO₂ fertilisation and adaptation (planting dates,
 new hybrids) are not modelled.
 
+## Phase 8: Food insecurity overlay
+
+Run: `rr-run --crop corn --step overlay` (`src/resilient_roots/risk/overlay.py`).
+Outputs in `data/processed/corn/overlay/`: `county_overlay.parquet`,
+`top_overlap_counties.csv`, `overlay_report.json`, `overlap_map.png`
+(copy in `docs/figures/phase8_overlap_map.png`).
+
+**D-801 (2026-12-15) — Latest CHR release only, joined by 5-digit FIPS.**
+2025 release (Map the Meal Gap 2022 data), per D-107. All 3,109 CONUS
+counties in the risk table have a rate (Connecticut's planning-region rows are
+in the 2025 release). County population = food-insecure count ÷ rate.
+
+**D-802 (2026-12-15) — Overlap score = √(crop-risk percentile × food-insecurity percentile).**
+A geometric mean on a 0–100 scale: 95 and 95 give 95, 95 and 5 give 22, so a
+county scores high only when both are high. Computed per scenario and period
+for counties that have a crop-risk score. A 3 × 3 bivariate class (tertiles
+among corn-growing counties) drives the map. Interpretation: places where the
+local farm economy is exposed to climate stress on corn *and* many households
+already struggle to afford food. It is not a claim that local corn feeds local
+residents; most field corn goes to feed, ethanol and export.
+
+**D-803 (2026-12-15) — Sanity checks on every county.**
+Flags: estimated population < 5,000 (rate is noisy); acres only from the
+Census of Agriculture; projected loss < 2% (high score driven by acreage
+alone); climate models disagree on the change by more than twice its size;
+corn on < 2% of land. Among the top 25 (SSP2-4.5 mid-century): 2 small
+populations (Tensas LA, Corson SD), 4 wide model spreads, none of the other
+flags. Crop risk and food insecurity are negatively correlated across all
+counties (r = −0.29): the big corn counties of the upper Midwest have low food
+insecurity, so the overlap picks out the exceptions.
+
+**D-804 (2026-12-15) — Result: the Mississippi Delta stands out.**
+The top overlap counties are almost all in the lower Mississippi Valley
+(Delta counties of Mississippi, Louisiana, Arkansas and the Missouri
+Bootheel), where heavy corn acreage, a 6–8% projected loss for the average
+hybrid and food-insecurity rates of 19–25% coincide. Outside the Delta:
+Union KY, Robeson NC, and two reservation counties, Thurston NE and Corson SD.
+
+| # | County | Overlap | Crop risk | Food insecurity | Yield change | Flags |
+|---|---|---|---|---|---|---|
+| 1 | Washington, MS | 91 | 84 | 22% | -7.5% | — |
+| 2 | Madison, LA | 89 | 81 | 22% | -6.7% | wide model spread |
+| 3 | Leflore, MS | 89 | 84 | 21% | -7.4% | — |
+| 4 | Morehouse, LA | 88 | 85 | 19% | -7.9% | — |
+| 5 | Franklin, LA | 88 | 88 | 19% | -7.3% | — |
+| 6 | Tensas, LA | 88 | 80 | 21% | -6.9% | small population |
+| 7 | Union, KY | 87 | 86 | 19% | -6.5% | — |
+| 8 | East Carroll, LA | 87 | 76 | 23% | -6.7% | wide model spread |
+| 9 | Lee, AR | 87 | 78 | 21% | -7.7% | — |
+| 10 | Sunflower, MS | 87 | 81 | 20% | -7.6% | — |
+| 11 | Yazoo, MS | 86 | 76 | 22% | -7.3% | — |
+| 12 | Mississippi, MO | 86 | 78 | 20% | -7.1% | — |
+| 13 | Thurston, NE | 86 | 90 | 18% | -7.7% | — |
+| 14 | Phillips, AR | 86 | 75 | 22% | -7.1% | — |
+| 15 | Stoddard, MO | 85 | 87 | 18% | -8.4% | — |
+
 ## Open questions
 
 - **Q-1:** Map the Meal Gap terms of use: can the county file be committed, or
