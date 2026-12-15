@@ -29,6 +29,7 @@ export default function Methods() {
       <h2>What this can't tell you</h2>
       <ul>
         <li>It is not a forecast for any year. It describes typical conditions in 2036–2065 and 2070–2099.</li>
+        <li>The yield losses may be too high. They use how much yield drops with stress across different trial sites. At the same site, yields drop only about half as much in a hot, dry year, so the real losses could be about 40–60% of the numbers shown.</li>
         <li>Fields are treated as rain-fed. Irrigated farms (much of Nebraska and Kansas) will lose less.</li>
         <li>Farmers will adapt (earlier planting, new hybrids); that isn't modelled. Neither is the effect of higher CO₂.</li>
         <li>The hybrids are experimental test crosses from public trials, not commercial seed.</li>
