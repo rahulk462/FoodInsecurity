@@ -1,0 +1,39 @@
+import MethodsTable from "@/components/MethodsTable";
+export const metadata = { title: "Methods and limitations · Resilient Roots" };
+export default function Methods() {
+  return (
+    <div className="page"><div className="prose">
+      <h1>Methods and limitations</h1>
+      <p>Short version below. Every decision, with numbers, is logged in <code>docs/methods.md</code> in the project repository.</p>
+      <h2>Data</h2>
+      <ul>
+        <li><b>Field trials:</b> Genomes to Fields maize hybrid trials, 2014–2024: 261 site-years, about 100,000 hybrid × site-year yields, 5,891 hybrids with DNA marker data (2,243 markers after quality control).</li>
+        <li><b>Weather at the trials:</b> NASA POWER daily weather shipped with the trial data.</li>
+        <li><b>Future climate:</b> LOCA2 downscaled projections from six global climate models, moderate (SSP2-4.5) and high (SSP5-8.5) emissions, averaged to counties.</li>
+        <li><b>Corn:</b> USDA NASS county acreage and yield (survey 2018–2025; Census of Agriculture where the survey has no county number, as in New Jersey).</li>
+        <li><b>Food insecurity:</b> Feeding America's Map the Meal Gap (2022 data) as republished by County Health Rankings 2025.</li>
+      </ul>
+      <h2>Steps</h2>
+      <ol>
+        <li><b>Clean</b> the trials: drop damaged and outlier plots, site-years whose replicate plots disagree completely, and disease trials.</li>
+        <li><b>Stress index</b> per site-year: hot days above 35 °C around flowering, peak temperature at flowering, and the water shortfall (evaporation demand minus rain), each scaled and averaged. The same formula, from monthly averages, scores counties in the future.</li>
+        <li><b>Genomic prediction:</b> ridge regression on DNA markers (GBLUP), with and without a genotype × environment term. Accuracy is checked on hybrids and years the model has not seen (table below).</li>
+        <li><b>Resilience:</b> for each hybrid, how much its yield changes per unit of stress relative to the average hybrid (Finlay–Wilkinson), shrunk toward zero when the hybrid was tested in few places, combined equally with its average yield.</li>
+        <li><b>County projections:</b> each county's future stress index from the climate models, turned into yield change with the trial slopes. Counties whose climate goes beyond anything the trials saw are left blank.</li>
+        <li><b>Overlap:</b> the geometric mean of the crop-risk and food-insecurity percentiles, so a county ranks high only if both are high.</li>
+      </ol>
+      <h2>How well the models predict</h2>
+      <MethodsTable />
+      <h2>What this can't tell you</h2>
+      <ul>
+        <li>It is not a forecast for any year. It describes typical conditions in 2036–2065 and 2070–2099.</li>
+        <li>Fields are treated as rain-fed. Irrigated farms (much of Nebraska and Kansas) will lose less.</li>
+        <li>Farmers will adapt (earlier planting, new hybrids); that isn't modelled. Neither is the effect of higher CO₂.</li>
+        <li>The hybrids are experimental test crosses from public trials, not commercial seed.</li>
+        <li>The genome scan found no single marker that passes the significance threshold. Candidate genes are leads only.</li>
+        <li>Crop risk measures exposure of corn production. It does not mean local residents eat that corn; most field corn becomes feed, ethanol or exports.</li>
+        <li>Food insecurity figures are from 2022 and are county averages that hide differences within a county.</li>
+      </ul>
+    </div></div>
+  );
+}

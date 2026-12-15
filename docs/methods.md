@@ -759,6 +759,39 @@ mean, shrunk slope, score, rank, quadrant) as rows plus column names.
 the Bonferroni line, λ, slope heritability, and the 10 suggestive peaks with up
 to 15 nearest B73 v5 genes each.
 
+## Phase 12: Web app
+
+Code in `app/` (see `app/README.md`). Build: `cd app && npm install && npm run build`.
+
+**D-1201 (2026-12-15) — Next.js static export + deck.gl, no basemap.**
+The roadmap's "flashy" option, but exported as a fully static site
+(`output: "export"`), so it loads fast, needs no server or login, and can be
+hosted anywhere. deck.gl draws the 3D counties (height = crop-risk score,
+colour = crop risk, food insecurity or overlap) over state outlines. There is
+no Mapbox/MapLibre basemap: it would need a tile service and an API key, and
+county shapes plus state lines are enough context for this map. Mostly-ambient
+lighting keeps the colour scale readable on extruded columns.
+
+**D-1202 (2026-12-15) — Pages.**
+National map with county panel (stress projection with model range, best and
+worst hybrids with bad/good-year ranges, report download); New Jersey view
+with a local colour scale (6–14%) and county table with the Phase 9 notes;
+hybrid explorer (canvas scatter of 4,512 hybrids, search by name or parent,
+click for details); genome view (Manhattan plot, click a peak for genes with
+MaizeGDB links); story page (outline with placeholders, since the family story
+is Rahul's to write); methods and limitations in plain language with the
+cross-validation table.
+
+**D-1203 (2026-12-15) — Checked in headless Chromium.**
+Desktop (1280 px) and phone (390 px) screenshots of every page with no console
+errors. On phones the county panel becomes a bottom sheet and the menu
+scrolls sideways.
+
+**D-1204 (2026-12-15) — Deployment is Rahul's step.**
+Deploying to Vercel needs his Vercel account (import the repo, root directory
+`app`, no environment variables) and a domain choice. Steps are in
+`app/README.md`.
+
 ## Open questions
 
 - **Q-1:** Map the Meal Gap terms of use: can the county file be committed, or
