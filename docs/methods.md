@@ -162,6 +162,27 @@ copied to the project's shared file storage under `data/` (~1 GB), so later
 threads restore them instead of downloading again. That storage refuses very
 large single files, which is one reason the climate table is split by model.
 
+**D-113 (2026-12-15) — NASS county corn: annual survey plus Census of Agriculture.**
+`rr-fetch --source nass` pulls Quick Stats county rows for grain yield,
+harvested acres and production (`config/crops.yaml`), one call per
+program/metric/year, 2000–2025 (2025 county estimates were out by Dec 2026).
+The annual SURVEY program has no county estimates for New Jersey (and some
+other states) after 2016; Quick Stats only has NJ state totals since then.
+So we also pull the CENSUS program (Census of Agriculture, 2002/2007/2012/2017/
+2022, `domain_desc=TOTAL`), which still covers all 16–17 NJ corn counties.
+The census has no yield item, so census yield = production / harvested acres.
+Where both programs report a county-year (8,437 cases), census-derived yield
+tracks the survey yield closely (r = 0.96, median ratio 0.98), so census rows
+are usable for crop weighting where the survey is missing. Rows are tagged
+`program`; nothing is mixed silently. "Other (combined) counties" rows are
+dropped; suppressed census values like "(D)" (3,247 rows) are kept as missing
+with `suppressed=True`. A NASS 400 response means "no rows" and is skipped.
+Outputs: `data/raw/corn/nass/nass_county_corn_2000_2025.parquet` (long) and
+`data/processed/corn/nass_county.parquet` (one row per county-year-program).
+Known quirks for Phase 2/7: a few survey rows report yield 0 with no acreage
+(e.g. 06023 in 2002/2005), and county coverage shrinks over time (~1,980
+counties in 2000, ~1,210 in 2025) as NASS cut county estimates.
+
 ## Open questions
 
 - **Q-1:** Map the Meal Gap terms of use: can the county file be committed, or

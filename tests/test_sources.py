@@ -26,8 +26,25 @@ def test_nass_params_and_tidy():
     assert list(df["fips"]) == ["17001", "34019", "34013"]
     assert df.loc[1, "value"] == 1234
     assert df.loc[2, "suppressed"] and pd.isna(df.loc[2, "value"])
+    assert set(df["program"]) == {"SURVEY"}
     w = nass.wide(df)
     assert "yield" in w.columns and len(w) == 3
+
+
+def test_nass_census_params_jobs_and_derived_yield():
+    corn = load_crop("corn")
+    p = nass.query_params(corn, "production", 2022, "KEY", "CENSUS")
+    assert p["source_desc"] == "CENSUS" and p["domain_desc"] == "TOTAL"
+    jobs = nass.jobs(corn, {"years": [2020, 2021], "census_years": [2022]})
+    assert ("SURVEY", "yield", 2021) in jobs
+    assert ("CENSUS", "production", 2022) in jobs
+    assert ("CENSUS", "yield", 2022) not in jobs  # the census has no yield item
+    rows = lambda v: [{"Value": v, "state_fips_code": "34", "county_ansi": "019", "year": "2022",
+                       "state_alpha": "NJ", "county_name": "HUNTERDON"}]
+    long = pd.concat([nass.tidy(rows("10,000"), "area_harvested", "CENSUS"),
+                      nass.tidy(rows("1,500,000"), "production", "CENSUS")], ignore_index=True)
+    w = nass.wide(long, program="CENSUS")
+    assert len(w) == 1 and w.loc[0, "yield"] == 150
 
 
 PROPFIND = """<?xml version="1.0"?>
