@@ -18,3 +18,8 @@ def test_caveats_mention_small_population():
 
 def test_template_loads():
     assert _env().get_template("county.html.j2") is not None
+
+
+def test_caveats_always_flag_possible_overstatement():
+    k = caveats(pd.Series({"acres_source": "survey 2018-2025"}))
+    assert any("may be too high" in x for x in k)

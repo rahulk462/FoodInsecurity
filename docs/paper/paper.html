@@ -84,20 +84,22 @@ reaction-norm term. Stress stability was about 24% heritable from
 markers, but no single marker was significant. For the average hybrid,
 the projected production-weighted yield loss is about 6% by mid-century
 under moderate emissions and 23% by late century under high emissions.
-Counties where crop risk and food insecurity are both high cluster in
-the lower Mississippi Delta; in New Jersey, Salem and Cumberland
-counties stand out. The new result of this project is that <strong>heat
-and drought stress barely reshuffle which hybrids yield best</strong>:
-the genetic correlation between a hybrid’s yield in low-stress and
-high-stress trials is 0.94 (95% CI 0.91–0.98), there is almost no
-trade-off between yield level and stress stability (cross-fitted r =
-−0.07), and hybrids in the top 10% under low stress keep about 89% of
-their advantage under high stress. Because a better stress response pays
-off in proportion to how much stress rises, its value grows with
-warming: from 14–24% of the value of higher yield potential by
-mid-century under moderate emissions to 48–83% by late century under
-high emissions. Two other hypotheses did not hold up and are reported as
-such.</p>
+These losses use the yield response to stress measured across trial
+sites; the year-to-year response at the same sites is weaker, and using
+it would make the losses about 40–60% as large. Counties where crop risk
+and food insecurity are both high cluster in the lower Mississippi
+Delta; in New Jersey, Salem and Cumberland counties stand out. The new
+result of this project is that <strong>heat and drought stress barely
+reshuffle which hybrids yield best</strong>: the genetic correlation
+between a hybrid’s yield in low-stress and high-stress trials is 0.94
+(95% CI 0.91–0.98), there is almost no trade-off between yield level and
+stress stability (cross-fitted r = −0.07), and hybrids in the top 10%
+under low stress keep about 89% of their advantage under high stress.
+Because a better stress response pays off in proportion to how much
+stress rises, its value grows with warming: from 14–24% of the value of
+higher yield potential by mid-century under moderate emissions to 48–83%
+by late century under high emissions. Two other hypotheses did not hold
+up and are reported as such.</p>
 </div>
 <h1 id="introduction">1. Introduction</h1>
 <p>Corn (maize) is the most-produced grain in the United States. It
@@ -325,7 +327,10 @@ many households already struggle to afford food.</p>
 <h2 id="new-analysis-does-stress-resilience-cost-yield">3.8 New
 analysis: does stress resilience cost yield?</h2>
 <p>The tests in this section were written into the code before the main
-result was examined (methods log D-1301).</p>
+result was examined (methods log D-1301), with one exception: the
+within-year placebo described below was added after the first results
+were seen, because the odd-versus-even-year placebo showed that
+comparing different years alone lowers the genetic correlation.</p>
 <p><strong>Genetic correlation across stress.</strong> Environments were
 split at the median stress index into low- and high-stress halves (129
 each). For each hybrid with at least four environments in each half
@@ -516,9 +521,11 @@ means production-weighted yield losses of about 6%, 10%, 9% and 23%,
 similar in size to published estimates for U.S. corn under warming. The
 largest crop-risk scores are in the western Corn Belt and northern
 Plains, where large acreage meets the largest stress increase (Figure
-4). Under SSP2-4.5 at mid-century, the five most resilient hybrids are
-projected at a median of 10.9 Mg/ha across counties and the five least
-resilient at 6.9 Mg/ha.</p>
+4). These losses rest on the pooled slope of yield on stress across
+sites; as Section 4.7 shows, the slope within sites is weaker, so they
+should be read as an upper estimate. Under SSP2-4.5 at mid-century, the
+five most resilient hybrids are projected at a median of 10.9 Mg/ha
+across counties and the five least resilient at 6.9 Mg/ha.</p>
 <h2 id="overlap-with-food-insecurity">4.4 Overlap with food
 insecurity</h2>
 <p>Across all counties, crop risk and food insecurity are negatively
@@ -898,7 +905,8 @@ losses may be overstated.</li>
 <li><strong>Year effects are confounded with stress.</strong> The
 odd/even-year placebo showed that changing years alone re-ranks hybrids.
 The within-year analysis addresses this but has less data (p = 0.04
-against its placebo).</li>
+against its placebo), and that placebo was added after the first results
+were seen.</li>
 <li><strong>No adaptation or CO₂ effects.</strong> The projections
 assume today’s planting dates, rain-fed conditions everywhere (which
 overstates exposure for irrigated Nebraska and Kansas acreage), no CO₂
@@ -920,17 +928,19 @@ slopes.</li>
 food-insecurity data in one open pipeline, a public web map and
 plain-English county reports. It projects a 6% loss in average corn
 yield by mid-century under moderate emissions and 23% by late century
-under high emissions. It identifies the lower Mississippi Delta, and
-Salem and Cumberland counties in New Jersey, as places where climate
-risk to corn and food insecurity overlap. Its new result is that heat
-and drought stress barely reshuffle the best hybrids: high-yielding
-hybrids mostly stay high-yielding under stress, with almost no trade-off
-between yield and stability. A better stress response is worth less than
-higher yield potential under the climate expected by mid-century, but
-its value more than triples by late century under high emissions. Next
-steps are denser genotypes for the genome scan, a stress index from
-daily county climate, adaptation scenarios, and feedback on the county
-reports from readers outside science.</p>
+under high emissions, or about 40–60% of those amounts if the weaker
+year-to-year response of yield to stress is the right one. It identifies
+the lower Mississippi Delta, and Salem and Cumberland counties in New
+Jersey, as places where climate risk to corn and food insecurity
+overlap. Its new result is that heat and drought stress barely reshuffle
+the best hybrids: high-yielding hybrids mostly stay high-yielding under
+stress, with almost no trade-off between yield and stability. A better
+stress response is worth less than higher yield potential under the
+climate expected by mid-century, but its value more than triples by late
+century under high emissions. Next steps are denser genotypes for the
+genome scan, a stress index from daily county climate, adaptation
+scenarios, and feedback on the county reports from readers outside
+science.</p>
 <h1 id="code-and-data-availability">Code and data availability</h1>
 <p>All code, tests and the decision log are at
 github.com/rahulk462/FoodInsecurity. The analysis in Section 3.8 runs

@@ -752,7 +752,7 @@ readers who want to trace them. The hybrids are labelled as experimental test
 crosses, not seed for sale.
 
 **D-1003 (2026-12-15) — Caveats are chosen per county.**
-Always: estimates not forecasts; rain-fed assumption; no farmer adaptation;
+Always: estimates not forecasts; losses may be too high (D-1306); rain-fed assumption; no farmer adaptation;
 food-insecurity data year. Added when they apply: census-only acreage, fewer
 than 5,000 residents, wide climate-model disagreement, climate outside the
 trial range (then no yield numbers are shown at all).
@@ -937,7 +937,8 @@ p = 0.02); SEs clustered by site. Much of the pooled slope comes from
 differences between sites (soils, management, latitude), so the Phase 7 loss
 figures should be read as an upper-middle estimate: with the within-site
 slopes they would be roughly 40–60% as large. Not changed in the pipeline;
-flagged as a limitation.
+flagged as a limitation, in the paper's abstract and conclusion, and as an
+"always" caveat on every county report (D-1003).
 (b) Exposure vs food access. Across corn counties, larger projected loss goes
 with a higher share of low-income, low-access residents nationally (Spearman
 0.27 at SSP2-4.5 mid-century, p < 10⁻³⁰), but within states the correlation
