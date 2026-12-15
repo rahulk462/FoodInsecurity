@@ -782,6 +782,12 @@ MaizeGDB links); story page (outline with placeholders, since the family story
 is Rahul's to write); methods and limitations in plain language with the
 cross-validation table.
 
+**D-1205 (2026-12-15) — Story page uses Rahul's own text.**
+Rewritten from Rahul's essay (Millburn, the CMU course, the study group),
+lightly edited for the web; college-application material removed at his
+request. The Thatha section stays a marked placeholder until he supplies
+details; nothing about his family is invented.
+
 **D-1203 (2026-12-15) — Checked in headless Chromium.**
 Desktop (1280 px) and phone (390 px) screenshots of every page with no console
 errors. On phones the county panel becomes a bottom sheet and the menu
