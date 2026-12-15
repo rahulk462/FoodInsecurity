@@ -612,6 +612,72 @@ Union KY, Robeson NC, and two reservation counties, Thurston NE and Corson SD.
 | 14 | Phillips, AR | 86 | 75 | 22% | -7.1% | — |
 | 15 | Stoddard, MO | 85 | 87 | 18% | -8.4% | — |
 
+## Phase 9: New Jersey local layer
+
+Run: `rr-run --crop corn --step nj` (`src/resilient_roots/nj/layer.py`).
+Outputs in `data/processed/corn/nj/`: `nj_counties.parquet` (headline scenario,
+with notes), `nj_counties_all_scenarios.parquet`, `nj_county_notes.csv`,
+`nj_food_sites_verified.csv`, `nj_report.json`, `nj_map.png`
+(copy in `docs/figures/phase9_nj_map.png`).
+
+**D-901 (2026-12-15) — NJ corn comes from the Census of Agriculture.**
+NASS has no NJ county survey estimates after 2016 (D-113), so all 17 corn
+counties use 2022 (else 2017) census acres: 64,175 acres of grain corn in
+total, led by Salem (16,141), Warren (13,688) and Hunterdon (6,478). Essex,
+Hudson, Passaic and Union report none. NJ is inside the trial climate range
+in every scenario and period, so every county is projected.
+
+**D-902 (2026-12-15) — Plain-language notes are generated, not hand-written.**
+`county_note()` writes three or four short sentences per county from the
+table (corn acres and land share, projected yield change with the
+climate-model range, food-insecurity rate vs the NJ median, and a warning when
+the climate is outside the trial range). Generated text keeps the notes in
+step with the numbers when the pipeline is rerun; Phase 10 reuses it.
+
+**D-903 (2026-12-15) — Food-network points: only verified rows are mapped.**
+Pantry access is computed as the share of residents (and estimated
+food-insecure residents, tract population × county rate) whose 2020 census
+tract centre of population (`CenPop2020_Mean_TR34`, 2,181 tracts) is more
+than 2 miles in a straight line from the nearest verified site. This is the
+same idea as the roadmap's "Pop Around a Point" step, done with tract
+population centres so it needs no extra service. It runs automatically once
+`data/manual/nj_food_network.csv` has verified rows with coordinates.
+**Status: not yet computed.** The six seed rows have no verified address, and
+an automated pull from OpenStreetMap (Overpass API) failed: the cloud
+network's egress resets connections to overpass-api.de even after the host
+was allowed. See Q-4.
+
+**D-904 (2026-12-15) — Result.**
+NJ's projected corn loss is modest: −3.7% to −6.5% for the average hybrid at
+SSP2-4.5 mid-century (median −4.5%), smaller than the Corn Belt because NJ
+summers are wetter. The overlap is highest in the southwest: Salem and
+Cumberland combine NJ's largest corn acreage with food-insecurity rates
+of 12–13%.
+
+| County | Corn acres | Stress change | Avg-hybrid yield change | Food insecurity | Crop risk | Overlap |
+|---|---|---|---|---|---|---|
+| Salem | 16,141 | +0.55 | -5.7% | 12% | 53 | 38 |
+| Cumberland | 4,580 | +0.45 | -4.7% | 13% | 33 | 36 |
+| Atlantic | 633 | +0.43 | -4.4% | 12% | 16 | 21 |
+| Warren | 13,688 | +0.41 | -4.2% | 10% | 47 | 19 |
+| Cape May | 194 | +0.39 | -4.1% | 12% | 8 | 14 |
+| Gloucester | 5,072 | +0.63 | -6.5% | 9% | 43 | 14 |
+| Mercer | 1,899 | +0.50 | -5.2% | 10% | 23 | 14 |
+| Camden | 186 | +0.57 | -5.9% | 11% | 8 | 12 |
+| Middlesex | 1,428 | +0.53 | -5.4% | 9% | 19 | 11 |
+| Ocean | 125 | +0.40 | -4.1% | 11% | 7 | 10 |
+| Sussex | 4,788 | +0.37 | -3.8% | 8% | 33 | 10 |
+| Monmouth | 2,539 | +0.44 | -4.5% | 8% | 26 | 9 |
+| Burlington | 5,336 | +0.49 | -5.1% | 8% | 35 | 8 |
+| Hunterdon | 6,478 | +0.46 | -4.8% | 7% | 38 | 4 |
+| Somerset | 854 | +0.57 | -5.8% | 7% | 16 | 4 |
+| Morris | 198 | +0.41 | -4.3% | 8% | 9 | 4 |
+| Bergen | 36 | +0.40 | -4.1% | 9% | 0 | 1 |
+| Essex | 0 | +0.43 | -4.5% | 12% | 0 | 0 |
+| Hudson | 0 | +0.44 | -4.5% | 13% | 0 | 0 |
+| Passaic | 0 | +0.36 | -3.7% | 12% | 0 | 0 |
+| Union | 0 | +0.46 | -4.7% | 9% | 0 | 0 |
+
 ## Open questions
 
 - **Q-1:** Map the Meal Gap terms of use: can the county file be committed, or
@@ -623,3 +689,7 @@ Union KY, Robeson NC, and two reservation counties, Thurston NE and Corson SD.
   release later if the Manhattan plot is too sparse. Update (D-604): no
   significant peak at 2,243 SNPs, so a denser panel is the next step for
   the genome view.
+- **Q-4:** NJ food bank and pantry locations (D-903). Needs either a list
+  from Rahul (e.g. an export from the Community FoodBank of NJ agency
+  locator) or a working route to OpenStreetMap. Until then the NJ map shows
+  no pantry points and pantry access is not computed.
