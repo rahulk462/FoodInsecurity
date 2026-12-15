@@ -14,6 +14,7 @@ from resilient_roots.config import available_crops, load_crop
 # step name -> (module, function, phase). Each function takes a Crop.
 STEPS: dict[str, tuple[str, str, int]] = {
     "clean": ("resilient_roots.trials.clean", "clean", 2),
+    "genotypes": ("resilient_roots.genomics.matrix", "build", 3),
 }
 
 

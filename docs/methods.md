@@ -251,6 +251,42 @@ environment means across 261 environments (2014–2024, 21–27 per year) and
 5 < 50 hybrids, 4 disease, 3 outside the US, 1 no coordinates); reasons are
 in `environments.parquet:drop_reason`.
 
+## Phase 3: Genotype matrix
+
+Run: `rr-run --crop corn --step genotypes` (`src/resilient_roots/genomics/matrix.py`).
+Outputs in `data/processed/corn/genomics/`.
+
+**D-301 (2026-12-15) — Use the competition's hybrid genotypes (PHG-imputed, B73 v5).**
+The release's numeric file codes each hybrid × SNP as 0 / 0.5 / 1 (share of
+the alternate allele); we multiply by 2 to get 0/1/2 dosage. The calls come
+from the Maize Practical Haplotype Graph aligned to **B73 RefGen_v5**
+(Zm-B73-REFERENCE-NAM-5.0, gene ids `Zm00001eb…`), per the competition README.
+Phase 6 must look up candidate genes in the v5 annotation, not v4.
+
+**D-302 (2026-12-15) — Hybrid genotype = average of parent dosages.**
+The release already did this step (hybrid rows were "derived from inbred
+genotype data"), so we use the hybrid rows directly. `hybrid_from_parents()`
+implements the same rule for any future inbred-level release.
+
+**D-303 (2026-12-15) — SNP QC: missingness > 20% or MAF < 0.05 dropped; mean imputation.**
+2,425 SNPs → 2,243 (123 for missingness, 59 for MAF). No hybrid had > 50%
+missing calls. Remaining gaps (≈ 3% of calls) take the SNP's mean dosage.
+
+**D-304 (2026-12-15) — G = VanRaden method 1.**
+G = ZZ′ / 2Σp(1−p), Z = X − 2p, over the 5,891 phenotyped hybrids (mean
+diagonal 0.90, mean off-diagonal ≈ 0). Saved as float32 `G.npy` with row ids
+in `G_ids.txt`. The matrix is not full rank (2,243 SNPs < 5,891 hybrids), so
+Phase 5 fits GBLUP in marker space (ridge) where that is cheaper.
+
+**D-305 (2026-12-15) — Population structure follows the tester.**
+PC1 and PC2 explain 11.6% and 9.8% of variance; clusters line up with the
+tester (second) parent, as expected for G2F's tester-cross design
+(`docs/figures/phase3_pca.png`). Phase 5 cross-validation therefore reports
+results that are not inflated by close relatives only where folds group by
+parent; see D-50x.
+
+![PCA](figures/phase3_pca.png)
+
 ## Open questions
 
 - **Q-1:** Map the Meal Gap terms of use: can the county file be committed, or
