@@ -16,6 +16,18 @@ g2f:
   top_files: [readme.txt, COMPETITION_DATA_README.docx]
 
 climate:
+  source: ucsd               # ucsd (default, open) | usgs (ScienceBase, needs sign-in). See D-111.
+  ucsd:
+    # LOCA2 authors' open file server: monthly means, 1/16 degree, 10 CONUS regions.
+    base_url: https://cirrus.ucsd.edu/~pierce/LOCA2/CONUS_regions_split/
+    # Six models spanning low to high climate sensitivity; add more names to widen the spread.
+    # CanESM5 has no monthly precipitation files on the server, so IPSL-CM6A-LR
+    # (also high-sensitivity) is added to keep six models with every variable.
+    models: [ACCESS-CM2, CanESM5, EC-Earth3, GFDL-ESM4, IPSL-CM6A-LR, MIROC6, MPI-ESM1-2-HR]
+    member: r1i1p1f1           # falls back to the first member a model has
+    scenarios: [ssp245, ssp585]
+    variables: [tasmax, tasmin, pr]
+    workers: 8
   # CMIP6-LOCA2 county spatial summaries (USGS), DOI 10.5066/P1N9IRWC
   sciencebase_item: 673d0719d34e6b795de6b593
   # The release is one ScienceBase item with every model and scenario inside

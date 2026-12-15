@@ -14,7 +14,8 @@ import argparse
 import sys
 
 from resilient_roots.config import available_crops, load_crop
-from resilient_roots.data import food_insecurity, g2f, loca2, nass, nj_food_network, tiger
+from resilient_roots.config import settings
+from resilient_roots.data import food_insecurity, g2f, loca2, loca2_ucsd, nass, nj_food_network, tiger
 
 SOURCES = ["tiger", "food-insecurity", "nass", "g2f", "loca2", "manual-check"]
 
@@ -42,7 +43,10 @@ def main(argv: list[str] | None = None) -> int:
             elif src == "g2f":
                 g2f.fetch(crop, args.overwrite, args.dry_run)
             elif src == "loca2":
-                loca2.fetch(args.overwrite, args.dry_run)
+                if settings()["climate"].get("source", "ucsd") == "ucsd":
+                    loca2_ucsd.fetch(args.overwrite, args.dry_run)
+                else:
+                    loca2.fetch(args.overwrite, args.dry_run)
             elif src == "manual-check":
                 issues = nj_food_network.validate(nj_food_network.load())
                 print(f"  NJ food network: {len(issues)} open issues")
