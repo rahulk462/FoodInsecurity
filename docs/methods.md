@@ -183,12 +183,79 @@ Known quirks for Phase 2/7: a few survey rows report yield 0 with no acreage
 (e.g. 06023 in 2002/2005), and county coverage shrinks over time (~1,980
 counties in 2000, ~1,210 in 2025) as NASS cut county estimates.
 
+## Phase 2: Clean the field data
+
+Run: `rr-run --crop corn --step clean` (`src/resilient_roots/trials/clean.py`).
+Outputs in `data/processed/corn/`: `plots_clean.parquet`,
+`hybrid_env.parquet`, `environments.parquet`, `clean_report.json`.
+
+**D-201 (2026-12-15) — Environment id = SITE_YEAR.**
+Every file uses the G2F `Env` code (e.g. `IAH1A_2014`), upper-cased and with
+spaces removed. G2F splits one location into `IAH1a/b/c` when several fields
+are planted; these stay separate environments. Site = text before `_YEAR`.
+
+**D-202 (2026-12-15) — Trial coordinates: field corner, then weather station, then same site.**
+Field corner #1 is used where reported, otherwise the weather-station position.
+Fifteen site-years had neither; they take the median position of the same site
+in other years (fields move a few hundred metres between years, which is
+irrelevant at county scale). One environment still had none and is dropped.
+The German site `GEH1` (and any other env east of 60° W) is dropped: it can't
+be matched to US county climate.
+
+**D-203 (2026-12-15) — Plot filters.**
+In order: (1) yield missing or ≤ 0 (9,039 plots); (2) stand count < 50% of the
+environment median (1,114; poor emergence or damage); (3) root + stalk lodging
+> 50% of the stand (8,396; storm-flattened plots whose yield measures
+harvest loss rather than genetics); (4) yield more than 3.5 robust z-scores
+(median/MAD) from the environment median (968); (5) hybrid without genotype
+data (1,793). Lodging and stand are only used when recorded.
+
+**D-204 (2026-12-15) — Environment filters: ≥ 50 hybrids and repeatability ≥ 0.1.**
+Repeatability is the entry-mean repeatability from a one-way ANOVA of
+replicated hybrids within the environment. Twenty environments had ≈ 0, i.e.
+replicate 1 and replicate 2 of the same hybrid were uncorrelated (checked
+directly: e.g. ARH1_2017 r = −0.06, IAH4_2019 r = −0.03, while a normal
+environment such as IAH1_2019 has r = 0.62). Their yields carry no genetic
+signal, so they are dropped. Environments with < 50 hybrids (small satellite
+trials) are dropped because a within-environment correlation from them is
+too noisy for Phase 5 metrics.
+
+**D-205 (2026-12-15) — Disease trials dropped; irrigated and managed-stress trials kept and flagged.**
+The four NYH1 "Disease trial" environments were inoculated, so yield reflects
+the disease, not weather. Irrigated environments (25 kept, mostly southern
+sites from 2022 on) are kept because they are the hottest sites and Phase 4/7
+need that heat range; `irrigated = True` tells Phase 4 to set their
+water-deficit term to zero. Drought, dryland and late-planting trials are kept
+with `managed_stress = True`; they are real stress environments.
+
+**D-206 (2026-12-15) — Parents from the pedigree; competition genotypes are already hybrid-level.**
+Each hybrid's two parents come from `Hybrid_Parent1/2` (or by splitting the
+hybrid name at `/` where missing; 2% of rows). The competition release ships
+genotypes already computed per hybrid (5,899 hybrids × 2,425 SNPs, coded
+0/0.5/1) rather than per inbred, so "keep hybrids whose parents are both
+genotyped" becomes "keep hybrids that have a genotype row" (98% of plots).
+Parents are kept in `hybrid_env.parquet` for later family-level summaries.
+
+**D-207 (2026-12-15) — Hybrid × environment means, and 2024 added from the test set.**
+Phase 5+ works on one value per hybrid × environment: the mean of its clean
+plots (most environments have 1–2 reps; a mixed model with spatial terms is
+a later refinement). The competition's 2024 testing environments are added
+from `7_Testing_Observed_Values.csv` (hybrid means only, no flowering dates;
+outliers removed with the same robust-z rule). Rows carry `source`
+(`train` | `test2024`).
+
+**D-208 (2026-12-15) — Result.**
+173,960 raw plots → 137,839 clean plots (2014–2023); 101,570 hybrid ×
+environment means across 261 environments (2014–2024, 21–27 per year) and
+5,891 genotyped hybrids. 33 environments dropped (20 low repeatability,
+5 < 50 hybrids, 4 disease, 3 outside the US, 1 no coordinates); reasons are
+in `environments.parquet:drop_reason`.
+
 ## Open questions
 
 - **Q-1:** Map the Meal Gap terms of use: can the county file be committed, or
   must it stay local? (Default until answered: keep it local.)
-- **Q-2:** Which G2F seasons to include. Default: all seasons in the
-  competition release.
+- **Q-2:** Which G2F seasons to include. Answered by D-207: all of 2014–2024.
 - **Q-3:** The competition genotypes are hybrid-level and pre-filtered to
   2,425 SNPs. That is enough for GBLUP (Phase 5), but thin for the Phase 6
   stability GWAS. Default: use them for v1; pull the full G2F inbred GBS
