@@ -287,6 +287,57 @@ parent; see D-50x.
 
 ![PCA](figures/phase3_pca.png)
 
+## Phase 4: Environmental stress features
+
+Run: `rr-run --crop corn --step stress` (`src/resilient_roots/envs/stress.py`).
+Outputs: `data/processed/corn/env_stress.parquet`, `stress_scaling.json`,
+`stress_sites.png` (copy in `docs/figures/phase4_stress_sites.png`).
+
+**D-401 (2026-12-15) — Flowering date = planting date + days to silking.**
+Environment median silking DAP; where silking is missing (2024 and some sites),
+pollen DAP + 1, then the same site's median DAP, then the overall median
+(67 days). For counties (Phase 7), flowering day-of-year comes from a linear
+fit on trial latitude: DOY ≈ 18.0 + 4.45 × latitude (residual SD 11 days;
+≈ 15 July at 40° N).
+
+**D-402 (2026-12-15) — Two feature sets: daily (for models) and portable (for the index).**
+The county projections have only monthly mean daily max/min temperature and
+precipitation (D-111), so a stress index built from daily trial weather could
+not be applied to counties. The stress index is therefore defined on
+*portable* features computed from 12 monthly means by one function,
+`portable_features()`, that scores trials and counties alike:
+expected days > 35 °C within ±14 days of flowering, mean daily max in that
+window, and the water deficit Σ(Hargreaves PET − rain) within ±30 days of
+flowering. Daily-resolution versions (prefixed `d_`: GDD over the season, heat
+days, rain, deficit, VPD from NASA POWER humidity) are kept as environmental
+covariates for Phase 5. Portable and daily versions agree closely across the
+258 environments (r = 0.91 heat days, 0.97 tmax, 0.96 deficit).
+
+**D-403 (2026-12-15) — Hot days from monthly means via a normal approximation.**
+Expected days with tmax > 35 °C = days × P(N(monthly mean, σ) > 35), with
+σ = 2.84 °C, the standard deviation of daily max around its monthly mean in
+June–August across all trial weather. The same σ is used for counties.
+
+**D-404 (2026-12-15) — Stress index = mean of three z-scores; scaling frozen for counties.**
+z-scores use the mean and SD over the 258 trial environments (saved in
+`stress_scaling.json`) so a county's index is on the trials' scale and Phase 7
+can tell when a county falls outside the trial range. GDD is a covariate, not
+part of the index (more heat units are not in themselves a stress).
+PC1 of the three z-scores is the cross-check: it explains 70% of variance,
+loads on all three, and correlates 0.995 with the composite, so the simpler
+composite is used.
+
+**D-405 (2026-12-15) — Irrigated trials have water deficit set to 0.**
+Their heat terms are kept; the raw deficit is stored as `water_deficit_raw_mm`.
+Counties are scored as rain-fed (most US corn is not irrigated; a Phase 7
+caveat for Nebraska, Kansas and the High Plains).
+
+**D-406 (2026-12-15) — Low / medium / high stress = tertiles.**
+Cut points −0.49 and 0.27 (z). Mean environment yield is 10.3, 10.3 and
+8.7 Mg/ha in the three classes; heat days 0.2 / 0.9 / 6.0; deficit 9 / 91 /
+155 mm. The index correlates −0.35 with environment mean yield. TXH2 2015–17
+have no weather file and get no index (3 of 261 environments).
+
 ## Open questions
 
 - **Q-1:** Map the Meal Gap terms of use: can the county file be committed, or
