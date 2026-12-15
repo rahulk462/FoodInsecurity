@@ -678,6 +678,49 @@ of 12–13%.
 | Passaic | 0 | +0.36 | -3.7% | 12% | 0 | 0 |
 | Union | 0 | +0.46 | -4.7% | 9% | 0 | 0 |
 
+## Phase 10: Plain-English county reports
+
+Run: `rr-run --crop corn --step reports` (`src/resilient_roots/reports/`,
+≈ 15 s for all 3,109 CONUS counties). Output: one self-contained HTML page per
+county in `data/processed/corn/reports/<fips>.html` plus `index.html`. PDF:
+`python -m resilient_roots.reports.pdf <fips> ...` prints chosen pages to
+Letter-size PDF with headless Chromium (Playwright for Node).
+
+**D-1001 (2026-12-15) — One template, five blocks.**
+`templates/county.html.j2`: (1) a one-sentence summary and three numbers
+(corn acres, mid-century yield change, food-insecurity rate); (2) "How the
+risk grows over time", a bar chart of the typical variety's yield change for
+2050/2085 × moderate/high emissions with the climate-model range;
+(3) "Which corn varieties hold up best", the three most resilient, a typical
+variety and the two least resilient with typical and bad/good-year yields;
+(4) food insecurity and where to get help; (5) "What to keep in mind". Inline
+CSS and SVG only, so a page works offline, on a phone, and prints to one page.
+
+**D-1002 (2026-12-15) — Writing rules.**
+No technical terms on the page: "typical variety" not "average hybrid",
+"bad year – good year" not "10th–90th percentile", "moderate / high emissions"
+not "SSP2-4.5 / SSP5-8.5", tons per hectare without abbreviations. Sentences
+are short and the summary sentence uses three plain levels (small < 4%,
+moderate 4–8%, large > 8% loss). Technical names stay in the footer for
+readers who want to trace them. The hybrids are labelled as experimental test
+crosses, not seed for sale.
+
+**D-1003 (2026-12-15) — Caveats are chosen per county.**
+Always: estimates not forecasts; rain-fed assumption; no farmer adaptation;
+food-insecurity data year. Added when they apply: census-only acreage, fewer
+than 5,000 residents, wide climate-model disagreement, climate outside the
+trial range (then no yield numbers are shown at all).
+
+**D-1004 (2026-12-15) — Pantries: verified NJ sites only; elsewhere a pointer.**
+NJ pages list the five nearest verified sites from
+`data/manual/nj_food_network.csv` once that file has verified rows (Q-4).
+Every other page points to Feeding America's food bank finder and 211 rather
+than listing unverified locations.
+
+**Open task (roadmap):** have someone outside STEM read one report and say
+what is confusing. Suggested pages: Salem County NJ (`34033.html`) and
+Washington County MS (`28151.html`).
+
 ## Open questions
 
 - **Q-1:** Map the Meal Gap terms of use: can the county file be committed, or
