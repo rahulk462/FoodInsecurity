@@ -76,6 +76,42 @@ def window_weights(center_doy: float, half_width: float) -> np.ndarray:
 
 
 # ---------------------------------------------------------------- portable features
+def window_weights_array(center_doy: np.ndarray, half_width: float) -> np.ndarray:
+    """Vectorised window_weights: (N,) centres -> (N, 12) month fractions."""
+    c = np.asarray(center_doy, float)[:, None]
+    starts = (np.concatenate([[0], np.cumsum(MONTH_DAYS)[:-1]]) + 1)[None, :]
+    ends = starts + MONTH_DAYS[None, :]
+    overlap = np.clip(np.minimum(ends, c + half_width + 1) - np.maximum(starts, c - half_width), 0, None)
+    return overlap / MONTH_DAYS[None, :]
+
+
+def portable_features_array(tx: np.ndarray, tn: np.ndarray, pr: np.ndarray, lat, flower_doy,
+                            agronomy: dict, tmax_sd: float, deficit_half_width: float = 30.0) -> dict:
+    """Portable stress features for N rows of 12 monthly means (arrays shaped (N, 12)).
+
+    Used for trial environments and, in Phase 7, for every county x model x year.
+    """
+    a = agronomy
+    tx, tn, pr = (np.asarray(v, float) for v in (tx, tn, pr))
+    n = tx.shape[0]
+    lat = np.broadcast_to(np.asarray(lat, float), (n,))
+    fd = np.broadcast_to(np.asarray(flower_doy, float), (n,))
+    wf = window_weights_array(fd, a["flowering_window_days"])
+    wd = window_weights_array(fd, deficit_half_width)
+    ws = window_weights_array(fd, 60)
+    days_f, days_d = wf * MONTH_DAYS, wd * MONTH_DAYS
+    hot = expected_hot_days(tx, MONTH_DAYS[None, :], a["heat_stress_c"], tmax_sd)
+    pet = hargreaves_pet(tx, tn, lat[:, None], MONTH_MID_DOY[None, :])
+    gdd = gdd_daily(tx, tn, a["gdd_base_c"], a["gdd_cap_c"])
+    return {
+        "heat_days_flower": np.nansum(hot * wf, axis=1),
+        "tmax_flower_c": np.nansum(tx * days_f, axis=1) / days_f.sum(axis=1),
+        "water_deficit_mm": np.nansum((pet - pr) * days_d, axis=1),
+        "precip_flower_mm": np.nansum(pr * days_d, axis=1),
+        "gdd_season": np.nansum(gdd * ws * MONTH_DAYS[None, :], axis=1),
+    }
+
+
 def portable_features(monthly: pd.DataFrame, lat: float, flower_doy: float, crop: Crop,
                       tmax_sd: float, deficit_half_width: float = 30.0) -> dict:
     """Stress features from 12 monthly means (columns month, tmax_c, tmin_c, pr_mm_day).
@@ -83,26 +119,11 @@ def portable_features(monthly: pd.DataFrame, lat: float, flower_doy: float, crop
     The same function scores trial environments (monthly means of NASA POWER) and
     counties (LOCA2 projections), so the stress index means the same thing for both.
     """
-    a = crop.agronomy
     m = monthly.set_index("month").reindex(range(1, 13))
-    tx, tn, pr = m["tmax_c"].to_numpy(), m["tmin_c"].to_numpy(), m["pr_mm_day"].to_numpy()
-    hw = a["flowering_window_days"]
-    wf = window_weights(flower_doy, hw)              # flowering window
-    wd = window_weights(flower_doy, deficit_half_width)  # water-balance window
-    days_f = wf * MONTH_DAYS
-    days_d = wd * MONTH_DAYS
-    hot = expected_hot_days(tx, MONTH_DAYS, a["heat_stress_c"], tmax_sd)
-    pet = hargreaves_pet(tx, tn, lat, MONTH_MID_DOY)
-    # Season = 60 days before to 60 days after flowering (≈ planting to maturity).
-    ws = window_weights(flower_doy, 60)
-    gdd = gdd_daily(tx, tn, a["gdd_base_c"], a["gdd_cap_c"])
-    return {
-        "heat_days_flower": float(np.nansum(hot * wf)),
-        "tmax_flower_c": float(np.nansum(tx * days_f) / days_f.sum()),
-        "water_deficit_mm": float(np.nansum((pet - pr) * days_d)),
-        "precip_flower_mm": float(np.nansum(pr * days_d)),
-        "gdd_season": float(np.nansum(gdd * ws * MONTH_DAYS)),
-    }
+    out = portable_features_array(m["tmax_c"].to_numpy()[None], m["tmin_c"].to_numpy()[None],
+                                  m["pr_mm_day"].to_numpy()[None], lat, flower_doy, crop.agronomy,
+                                  tmax_sd, deficit_half_width)
+    return {k: float(v[0]) for k, v in out.items()}
 
 
 # ---------------------------------------------------------------- trial weather

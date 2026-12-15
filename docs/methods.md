@@ -480,6 +480,82 @@ peak, these are leads for curiosity, not findings.
 | S6_171701195 | 3.8e-03 | rlk10 (Zm00001eb293660, 0 kb) | 26 |
 | S3_171380890 | 3.8e-03 | xat8 (Zm00001eb144500, 0 kb) | 8 |
 
+## Phase 7: County crop-risk projections
+
+Run: `rr-run --crop corn --step risk` (`src/resilient_roots/risk/county.py`,
+≈ 1.5 min). Outputs in `data/processed/corn/risk/`:
+`county_annual_stress.parquet` (county × model × scenario × year),
+`county_risk.parquet` (county × scenario × period), `county_hybrid_yield.parquet`,
+`risk_report.json`, `crop_risk_map.png` (copy in `docs/figures/`).
+
+**D-701 (2026-12-15) — Periods and baseline.**
+Baseline 1991–2020, mid-century 2036–2065, late century 2070–2099
+(`config/settings.yaml`). LOCA2 "historical" ends in 2014, so the baseline is
+historical 1991–2014 plus the scenario's own 2015–2020. Each year is scored
+separately and then averaged, because hot days respond non-linearly to
+temperature.
+
+**D-702 (2026-12-15) — Six climate models.**
+CanESM5 has no monthly precipitation on the LOCA2 server (D-111), so it can't
+give a drought term and is skipped. Period values are the median across the
+remaining six models; the model minimum and maximum are kept for intervals.
+
+**D-703 (2026-12-15) — Same stress index as the trials; no extrapolation.**
+County features come from `portable_features_array()`, the vectorised form of
+the Phase 4 function (a test checks they agree exactly), with the trials'
+z-score scaling and the flowering-date latitude fit (clipped to the trial
+range of flowering dates). A county-period is projected only if its three
+index features and the index itself are inside the range seen across the 258
+trial environments; otherwise it is flagged (`in_trial_range = False`,
+`out_of_range_features`). In range: 90% of counties at baseline, 89% at
+SSP2-4.5 mid-century, 61% at SSP5-8.5 late century. Out-of-range counties are
+mostly the arid West (water deficit beyond any trial), which grows little
+corn, and, by late century, the hottest southern counties.
+
+**D-704 (2026-12-15) — Hybrid yields from Finlay–Wilkinson lines, not Model C.**
+Projected yield for hybrid i = grand mean + aᵢ + (common slope + bᵢ) ×
+(county stress − trial mean stress), using Phase 6's shrunk slopes. This is
+the roadmap's "yield under projected stress" with exactly one climate input,
+the range-checked index. Model C (Phase 5) was not used here because its
+environment-mean part explains only 23% of environment variation and its
+five correlated covariates have unstable signs (e.g. a positive tmax and a
+negative GDD coefficient) that would be pushed beyond the data in a warmer
+climate. Shown per county: the 5 most and 5 least resilient hybrids among
+those tested in ≥ 12 environments, plus the average hybrid. Interval =
+10th–90th percentile over all model-years in the period (the range of
+"ordinary bad" to "ordinary good" years); it does not include uncertainty in
+the slopes themselves.
+
+**D-705 (2026-12-15) — Crop-risk score = corn production at risk, ranked 0–100.**
+Yield change of the average hybrid = common slope (−1.00 Mg/ha per unit) ×
+change in stress vs the county's own baseline ÷ trial grand mean (9.7 Mg/ha).
+Using the change from the county's own LOCA2 baseline cancels most of the
+bias between LOCA2 and the NASA POWER weather the trials used. Bushels at risk
+= harvested acres × county yield × projected loss. Score = percentile rank of
+bushels at risk among projected counties, per scenario and period; in-range
+counties without corn score 0, out-of-range counties have no score. The
+yield change itself (`yield_change_pct_avg_hybrid`, with model low/high) is
+kept so the app can show intensity without the acreage weighting.
+
+**D-706 (2026-12-15) — Corn footprint.**
+Mean NASS survey harvested acres and yield 2018–2025; where the survey has no
+county estimate (e.g. New Jersey, D-113), the latest Census of Agriculture
+(2022, else 2017).
+
+**D-707 (2026-12-15) — Result.**
+Median change in stress for corn counties: +0.57 (SSP2-4.5 mid-century),
++0.90 (SSP2-4.5 late), +0.76 (SSP5-8.5 mid), +1.91 (SSP5-8.5 late). For the
+average hybrid that is a production-weighted loss of about 6%, 10%, 9% and
+23% (within the projected counties), the same order as published estimates
+for US corn under warming. Under SSP2-4.5 mid-century the most resilient
+hybrids are projected at a median 10.9 Mg/ha across counties, the least
+resilient at 6.9. The highest scores sit in the western Corn Belt and
+northern Plains (South Dakota, North Dakota, Nebraska, western Iowa), where
+large corn acreage meets the largest stress increase. Caveats: all counties
+are scored as rain-fed (D-405), so irrigated Nebraska/Kansas acreage is
+over-exposed; management, CO₂ fertilisation and adaptation (planting dates,
+new hybrids) are not modelled.
+
 ## Open questions
 
 - **Q-1:** Map the Meal Gap terms of use: can the county file be committed, or
