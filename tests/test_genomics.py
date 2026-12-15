@@ -15,13 +15,14 @@ def test_qc_drops_missing_and_rare_markers_and_imputes():
     Xq, markers, dropped = qc(X)
     assert list(Xq.columns) == ["S1_3"]
     assert not Xq.isna().any().any()
-    assert Xq.loc[3, "S1_3"] == 1.0
-    assert len(dropped) == 0
+    # row 3 has no call at the one kept SNP, so it is dropped as > 50% missing
+    assert list(dropped) == [3]
+    assert Xq["S1_3"].tolist() == [0, 1, 2, 1]
 
 
 def test_vanraden_g_is_symmetric_and_centred():
     rng = np.random.default_rng(1)
-    X = rng.integers(0, 3, (50, 200)).astype(float)
+    X = rng.binomial(2, rng.uniform(0.1, 0.9, 500), (60, 500)).astype(float)  # HWE
     G = vanraden_g(X)
     assert np.allclose(G, G.T)
     assert abs(G.mean()) < 1e-8
