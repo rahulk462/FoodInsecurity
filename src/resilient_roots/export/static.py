@@ -70,6 +70,18 @@ def counties_geojson(ov: pd.DataFrame, nj_fips: set) -> dict:
     return {"type": "FeatureCollection", "features": feats}
 
 
+def states_geojson() -> dict:
+    """State outlines for the map (lines only)."""
+    g = gpd.read_file(PROCESSED_DIR / "counties.gpkg")
+    g = g[~g["state_fips"].isin(NON_CONUS)].to_crs(5070).dissolve("state_abbr").reset_index()
+    g["geometry"] = g.geometry.boundary.simplify(3000)
+    g = g.to_crs(4326)
+    g["geometry"] = g.geometry.apply(_round_coords)
+    return {"type": "FeatureCollection", "features": [
+        {"type": "Feature", "properties": {"s": r["state_abbr"]}, "geometry": r.geometry.__geo_interface__}
+        for _, r in g.iterrows()]}
+
+
 def county_details(ov, hy, nj_notes) -> dict[str, dict]:
     out = {}
     hy = hy.sort_values("yield_median", ascending=False)
@@ -158,6 +170,7 @@ def build(crop: Crop, write: bool = True) -> dict:
             sizes[name] = p.stat().st_size
 
         dump("counties.geojson", gj)
+        dump("states.geojson", states_geojson())
         dump("hybrids.json", hybrids)
         dump("manhattan.json", manhattan)
         dump("nj.json", nj_out)

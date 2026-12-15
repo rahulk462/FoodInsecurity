@@ -1,0 +1,82 @@
+"use client";
+import { useEffect, useState } from "react";
+import { SCENARIOS, getJSON, pct, num, signed } from "@/lib/data";
+
+function TrendChart({ trend }) {
+  const rows = SCENARIOS.map((s) => ({ ...s, t: trend.find((x) => x.k === s.key) }));
+  const max = Math.max(4, ...rows.flatMap((r) => (r.t && r.t.in ? [Math.abs(r.t.lo ?? 0), Math.abs(r.t.hi ?? 0), Math.abs(r.t.y ?? 0)] : [])));
+  const W = 340, x0 = 150, sc = (W - x0 - 40) / max;
+  return (
+    <svg viewBox={`0 0 ${W} ${rows.length * 26 + 6}`} width="100%" role="img" aria-label="Yield change by scenario">
+      <line x1={x0} x2={x0} y1={2} y2={rows.length * 26 + 2} stroke="#aaa" />
+      {rows.map((r, i) => {
+        const y = 4 + i * 26;
+        if (!r.t || !r.t.in) return (
+          <g key={r.key}><text x={0} y={y + 13} fontSize="11">{r.label}</text>
+            <text x={x0 + 6} y={y + 13} fontSize="11" fill="#5f6b69">not projected</text></g>);
+        const a = Math.abs(r.t.y), lo = Math.min(Math.abs(r.t.lo), Math.abs(r.t.hi)), hi = Math.max(Math.abs(r.t.lo), Math.abs(r.t.hi));
+        return (
+          <g key={r.key}>
+            <text x={0} y={y + 13} fontSize="11">{r.label}</text>
+            <rect x={x0} y={y + 3} width={a * sc} height={13} fill={r.t.y < 0 ? "#b4491f" : "#3c7a4a"} opacity=".85" />
+            <line x1={x0 + lo * sc} x2={x0 + hi * sc} y1={y + 9.5} y2={y + 9.5} stroke="#1c2626" strokeWidth="1.3" />
+            <text x={x0 + Math.max(a, hi) * sc + 4} y={y + 13} fontSize="11">{signed(r.t.y)}%</text>
+          </g>);
+      })}
+    </svg>
+  );
+}
+
+function HybridChart({ rows }) {
+  if (!rows || !rows.length) return <p className="small muted">No variety projections here: the climate is beyond what the trials covered.</p>;
+  const lo = Math.min(...rows.map((r) => r.lo)), hi = Math.max(...rows.map((r) => r.hi));
+  const W = 340, x0 = 150, sc = (W - x0 - 12) / (hi - lo || 1), X = (v) => x0 + (v - lo) * sc;
+  const col = { m: "#3c7a4a", l: "#b4491f", a: "#1c2626" };
+  return (
+    <svg viewBox={`0 0 ${W} ${rows.length * 20 + 22}`} width="100%" role="img" aria-label="Projected yield by hybrid with range">
+      {rows.map((r, i) => {
+        const y = 8 + i * 20;
+        return (
+          <g key={r.h}>
+            <text x={0} y={y + 4} fontSize="10" fill={col[r.g]}>{r.h === "average hybrid" ? "typical variety" : r.h.length > 24 ? r.h.slice(0, 23) + "…" : r.h}</text>
+            <line x1={X(r.lo)} x2={X(r.hi)} y1={y} y2={y} stroke={col[r.g]} strokeWidth="1.5" />
+            <circle cx={X(r.m)} cy={y} r="3.5" fill={col[r.g]} />
+          </g>);
+      })}
+      <text x={x0} y={rows.length * 20 + 18} fontSize="10" fill="#5f6b69">{lo.toFixed(1)}</text>
+      <text x={W - 4} y={rows.length * 20 + 18} fontSize="10" fill="#5f6b69" textAnchor="end">{hi.toFixed(1)} t/ha</text>
+    </svg>
+  );
+}
+
+export default function CountyPanel({ fips, scen, onClose }) {
+  const [d, setD] = useState(null);
+  useEffect(() => { setD(null); getJSON(`/data/county/${fips}.json`).then(setD).catch(() => setD({ error: true })); }, [fips]);
+  if (!d) return <aside className="panel">Loading…</aside>;
+  if (d.error) return <aside className="panel">No data for this county.<button className="close" onClick={onClose}>×</button></aside>;
+  const t = d.trend.find((x) => x.k === scen) || {};
+  const label = SCENARIOS.find((s) => s.key === scen)?.label;
+  return (
+    <aside className="panel" aria-label={`${d.name} details`}>
+      <button className="close" onClick={onClose} aria-label="Close">×</button>
+      <div className="small muted">{d.state} · {d.fips}</div>
+      <h2>{d.name} County</h2>
+      <div className="stats">
+        <div className="stat"><b>{num(d.acres)}</b><span>acres of grain corn</span></div>
+        <div className="stat"><b>{t.in ? signed(t.y) + "%" : "–"}</b><span>yield change, {label}</span></div>
+        <div className="stat"><b>{pct(d.fi)}</b><span>food insecure ({d.fi_year})</span></div>
+      </div>
+      {d.note && <p className="small">{d.note}</p>}
+      <h3 style={{ fontSize: 15, marginBottom: 2 }}>Stress projection</h3>
+      <p className="small muted" style={{ marginTop: 0 }}>Change in corn yield for a typical variety vs 1991–2020; line = range across 6 climate models.</p>
+      <TrendChart trend={d.trend} />
+      {t.in && <p className="small muted">Around flowering: {num(t.heat, 1)} days above 35 °C and a {num(t.deficit)} mm water shortfall in an average year ({label}).</p>}
+      <h3 style={{ fontSize: 15, marginBottom: 2 }}>Best and worst varieties</h3>
+      <p className="small muted" style={{ marginTop: 0 }}>Projected yield ({label}); dot = typical year, line = bad to good year.</p>
+      <HybridChart rows={d.hybrids[scen]} />
+      <p className="small">Crop-risk score {t.risk == null ? "–" : num(t.risk)} / 100 · overlap with food insecurity {t.overlap == null ? "–" : num(t.overlap)} / 100</p>
+      <a className="btn" href={`/reports/${d.fips}.html`} download={`${d.name}_${d.state}_report.html`}>Download report</a>{" "}
+      <a className="small" href={`/reports/${d.fips}.html`} target="_blank" rel="noreferrer">open / print</a>
+    </aside>
+  );
+}
