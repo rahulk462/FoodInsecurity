@@ -1,0 +1,249 @@
+"""Phase 7: county crop-risk projections.
+
+For every county, climate model, scenario and year, the LOCA2 monthly means are
+turned into the same portable stress features and stress index as the trials
+(Phase 4, identical code and scaling). Then:
+
+1. Period summaries (baseline 1991-2020, mid-century 2036-2065, late century
+   2070-2099) per county x scenario, across models.
+2. Range check: a county-period is projected only if its features fall inside
+   the range the trials covered (D-703).
+3. Yield for the most and least resilient hybrids from their Finlay-Wilkinson
+   lines (Phase 6), as the median and 10th-90th percentile over model-years.
+4. Crop-risk score: projected yield change of the average hybrid times how
+   much corn the county grows (NASS) (D-705).
+See docs/methods.md D-701..D-707.
+"""
+from __future__ import annotations
+
+import json
+
+import geopandas as gpd
+import numpy as np
+import pandas as pd
+import pyarrow.parquet as pq
+
+from resilient_roots.config import PROCESSED_DIR, Crop, settings
+from resilient_roots.envs.stress import INDEX_FEATURES, portable_features_array, score
+
+CLIMATE_DIR = PROCESSED_DIR / "climate" / "loca2_county_monthly"
+FEATURES = INDEX_FEATURES + ["gdd_season", "precip_flower_mm"]
+N_HYBRIDS_EACH = 5
+MIN_ENVS_FOR_RANKING = 12
+HEADLINE = ("ssp245", "mid_century")
+
+
+def county_table() -> pd.DataFrame:
+    g = gpd.read_file(PROCESSED_DIR / "counties.gpkg")
+    cen = g.to_crs(5070).centroid.to_crs(4326)
+    return pd.DataFrame({"fips": g["fips"], "county_name": g["county_name"], "state_abbr": g["state_abbr"],
+                         "state_fips": g["state_fips"], "land_area_m2": g["land_area_m2"],
+                         "lat": cen.y.values, "lon": cen.x.values})
+
+
+def periods() -> dict[str, tuple[int, int]]:
+    return {k: tuple(v) for k, v in settings()["climate"]["periods"].items()}
+
+
+def period_of(year: np.ndarray) -> np.ndarray:
+    out = np.full(year.shape, None, dtype=object)
+    for name, (a, b) in periods().items():
+        out[(year >= a) & (year <= b)] = name
+    return out
+
+
+def model_files() -> list:
+    return sorted(CLIMATE_DIR.glob("model=*.parquet"))
+
+
+def annual_stress(path, counties: pd.DataFrame, crop: Crop, scaling: dict) -> pd.DataFrame:
+    """One row per county x scenario x year in a study period, with features and index."""
+    t = pq.read_table(path, columns=["fips", "model", "scenario", "year", "month",
+                                     "tasmax_c", "tasmin_c", "pr_mm_day"]).to_pandas()
+    if t["pr_mm_day"].isna().all():
+        return pd.DataFrame()  # D-702: no precipitation -> no drought term
+    t = t[t["year"].between(1991, 2099)]
+    per = period_of(t["year"].to_numpy())
+    t = t[per != None]  # noqa: E711
+    # Baseline: historical to 2014 plus each scenario's 2015-2020 (D-701).
+    hist = t[t["scenario"] == "historical"]
+    frames = []
+    for scen in [s for s in t["scenario"].unique() if s != "historical"]:
+        frames.append(pd.concat([hist.assign(scenario=scen), t[t["scenario"] == scen]]))
+    t = pd.concat(frames, ignore_index=True)
+    model = t["model"].iloc[0]
+    wide = t.pivot_table(index=["fips", "scenario", "year"], columns="month",
+                         values=["tasmax_c", "tasmin_c", "pr_mm_day"], aggfunc="first")
+    idx = wide.index.to_frame(index=False)
+    c = counties.set_index("fips").loc[idx["fips"]]
+    fit = scaling["flowering_by_latitude"]
+    flower = np.clip(fit["intercept"] + fit["slope_per_deg_lat"] * c["lat"].to_numpy(),
+                     scaling["flower_doy_range"][0], scaling["flower_doy_range"][1])
+    feats = portable_features_array(wide["tasmax_c"].to_numpy(), wide["tasmin_c"].to_numpy(),
+                                    wide["pr_mm_day"].to_numpy(), c["lat"].to_numpy(), flower,
+                                    crop.agronomy, scaling["tmax_daily_sd_c"])
+    out = idx.assign(model=model, period=period_of(idx["year"].to_numpy()), flower_doy=flower, **feats)
+    out["stress_index"] = score(out, scaling).to_numpy()
+    return out
+
+
+def trial_ranges(crop: Crop) -> pd.DataFrame:
+    st = pd.read_parquet(crop.processed_dir / "env_stress.parquet").dropna(subset=["stress_index"])
+    return st[FEATURES + ["stress_index"]].agg(["min", "max"])
+
+
+def corn_footprint(crop: Crop) -> pd.DataFrame:
+    """Recent harvested acres and yield per county (D-706)."""
+    n = pd.read_parquet(crop.processed_dir / "nass_county.parquet")
+    s = n[(n["program"] == "SURVEY") & (n["year"] >= 2018)]
+    s = s.groupby("fips").agg(acres=("area_harvested", "mean"), yield_bu=("yield", "mean"),
+                              n_years=("year", "nunique")).assign(acres_source="survey 2018-2025")
+    c = n[(n["program"] == "CENSUS") & n["year"].isin([2017, 2022])]
+    c = c.sort_values("year").groupby("fips").agg(acres=("area_harvested", "last"), yield_bu=("yield", "last"),
+                                                   n_years=("year", "nunique"))
+    c = c.assign(acres_source="census of agriculture 2017/2022")
+    c = c.loc[~c.index.isin(s.index)]
+    return pd.concat([s, c]).reset_index()
+
+
+def hybrid_panel(crop: Crop) -> pd.DataFrame:
+    fw = pd.read_parquet(crop.processed_dir / "resilience" / "hybrid_resilience.parquet")
+    ok = fw.dropna(subset=["fw_slope"])
+    ok = ok[ok["n_envs"] >= MIN_ENVS_FOR_RANKING].sort_values("resilience_score", ascending=False)
+    top = ok.head(N_HYBRIDS_EACH).assign(group="most resilient")
+    bot = ok.tail(N_HYBRIDS_EACH).assign(group="least resilient")
+    avg = pd.DataFrame([{"hybrid": "average hybrid", "group": "average", "adj_mean": np.nan, "fw_slope": 0.0}])
+    return pd.concat([top, bot, avg], ignore_index=True)[["hybrid", "group", "adj_mean", "fw_slope",
+                                                         "resilience_score", "n_envs"]]
+
+
+def project(crop: Crop, write: bool = True) -> dict:
+    d = crop.processed_dir
+    scaling = json.loads((d / "stress_scaling.json").read_text())
+    st = pd.read_parquet(d / "env_stress.parquet").dropna(subset=["stress_index"])
+    scaling["flower_doy_range"] = [float(st["flower_doy"].min()), float(st["flower_doy"].max())]
+    rep6 = json.loads((d / "resilience" / "resilience_report.json").read_text())
+    common = rep6["common_slope_mg_ha_per_stress_unit"]
+    he = pd.read_parquet(d / "hybrid_env.parquet")
+    env_mu = he.groupby("env")["yield_mg_ha"].mean()
+    grand = float(env_mu.mean())
+    s_bar = float(st.set_index("env")["stress_index"].reindex(env_mu.index).mean())
+    counties = county_table()
+
+    annual = []
+    used, skipped = [], []
+    for f in model_files():
+        a = annual_stress(f, counties, crop, scaling)
+        (used if len(a) else skipped).append(f.stem.split("=")[1])
+        if len(a):
+            annual.append(a)
+        print(f"  {f.stem}: {len(a):,} county-years")
+    annual = pd.concat(annual, ignore_index=True)
+
+    # ---- period summaries
+    keys = ["fips", "scenario", "period"]
+    per_model = annual.groupby(keys + ["model"])[FEATURES + ["stress_index"]].mean().reset_index()
+    summ = per_model.groupby(keys)[FEATURES + ["stress_index"]].median()
+    q = annual.groupby(keys)["stress_index"].quantile([0.1, 0.9]).unstack()
+    summ["stress_p10"], summ["stress_p90"] = q[0.1], q[0.9]
+    summ["stress_model_min"] = per_model.groupby(keys)["stress_index"].min()
+    summ["stress_model_max"] = per_model.groupby(keys)["stress_index"].max()
+    summ = summ.reset_index()
+    rng = trial_ranges(crop)
+    # D-703: only the inputs the projection uses are range-checked.
+    checked = INDEX_FEATURES + ["stress_index"]
+    inside = np.ones(len(summ), bool)
+    for f in checked:
+        inside &= summ[f].between(rng.loc["min", f], rng.loc["max", f]).to_numpy()
+    summ["in_trial_range"] = inside
+    summ["out_of_range_features"] = [
+        ",".join(f for f in checked
+                 if not (rng.loc["min", f] <= r[f] <= rng.loc["max", f]))
+        for _, r in summ.iterrows()]
+    base = summ[summ["period"] == "baseline"].set_index(["fips", "scenario"])["stress_index"]
+    summ["delta_stress"] = summ["stress_index"] - base.reindex(
+        pd.MultiIndex.from_frame(summ[["fips", "scenario"]])).to_numpy()
+    summ["yield_change_pct_avg_hybrid"] = 100 * common * summ["delta_stress"] / grand
+    # delta per model, for an interval on the change
+    pm_base = per_model[per_model["period"] == "baseline"].set_index(["fips", "scenario", "model"])["stress_index"]
+    per_model["delta"] = per_model["stress_index"] - pm_base.reindex(
+        pd.MultiIndex.from_frame(per_model[["fips", "scenario", "model"]])).to_numpy()
+    dq = per_model.groupby(keys)["delta"].agg(["min", "max"])
+    summ = summ.merge(dq.rename(columns={"min": "delta_model_min", "max": "delta_model_max"}).reset_index(), on=keys)
+    summ["yield_change_pct_low"] = 100 * common * summ["delta_model_max"] / grand
+    summ["yield_change_pct_high"] = 100 * common * summ["delta_model_min"] / grand
+
+    # ---- hybrid yields (only inside the trial range)
+    panel = hybrid_panel(crop)
+    ok_keys = summ.loc[summ["in_trial_range"], keys]
+    ann_ok = annual.merge(ok_keys, on=keys)
+    rows = []
+    for _, h in panel.iterrows():
+        a_h = 0.0 if pd.isna(h["adj_mean"]) else h["adj_mean"] - grand
+        y = grand + a_h + (common + h["fw_slope"]) * (ann_ok["stress_index"] - s_bar)
+        g = pd.DataFrame({**{k: ann_ok[k] for k in keys}, "y": y}).groupby(keys)["y"]
+        r = g.quantile([0.1, 0.5, 0.9]).unstack()
+        r.columns = ["yield_p10", "yield_median", "yield_p90"]
+        rows.append(r.reset_index().assign(hybrid=h["hybrid"], group=h["group"]))
+    hy = pd.concat(rows, ignore_index=True)
+
+    # ---- risk score (D-705)
+    corn = corn_footprint(crop)
+    risk = summ.merge(counties, on="fips", how="left").merge(corn, on="fips", how="left")
+    risk["acres"] = risk["acres"].fillna(0)
+    risk["corn_share_of_land"] = risk["acres"] * 4046.86 / risk["land_area_m2"]
+    loss = (-risk["yield_change_pct_avg_hybrid"]).clip(lower=0)
+    risk["bushels_at_risk"] = risk["acres"] * risk["yield_bu"].fillna(0) * loss / 100
+    risk.loc[~risk["in_trial_range"], "bushels_at_risk"] = np.nan
+    risk["crop_risk_score"] = np.nan
+    for (sc, pe), g in risk[risk["period"] != "baseline"].groupby(["scenario", "period"]):
+        v = g["bushels_at_risk"]
+        has = v.notna() & (g["acres"] > 0)
+        risk.loc[g.index[has], "crop_risk_score"] = (v[has].rank(pct=True) * 100).round(1)
+        risk.loc[g.index[g["acres"].eq(0) & g["in_trial_range"]], "crop_risk_score"] = 0.0
+    hl = risk[(risk["scenario"] == HEADLINE[0]) & (risk["period"] == HEADLINE[1])]
+    report = {
+        "models_used": used, "models_skipped_no_precip": skipped,
+        "counties": int(risk["fips"].nunique()),
+        "common_slope": common, "grand_mean_mg_ha": grand,
+        "in_range_share": risk.groupby(["scenario", "period"])["in_trial_range"].mean().round(3)
+                              .rename(lambda x: "/".join(x) if isinstance(x, tuple) else x).to_dict(),
+        "headline": "/".join(HEADLINE),
+        "headline_median_delta_stress": float(hl["delta_stress"].median()),
+        "headline_median_yield_change_pct": float(hl["yield_change_pct_avg_hybrid"].median()),
+        "headline_counties_with_corn": int((hl["acres"] > 0).sum()),
+        "headline_counties_scored": int(hl["crop_risk_score"].notna().sum()),
+        "hybrids_projected": panel[["hybrid", "group", "resilience_score", "n_envs"]].to_dict("records"),
+    }
+    report["in_range_share"] = {"/".join(k): v for k, v in
+                                risk.groupby(["scenario", "period"])["in_trial_range"].mean().round(3).items()}
+    if write:
+        out = d / "risk"
+        out.mkdir(parents=True, exist_ok=True)
+        annual.to_parquet(out / "county_annual_stress.parquet", index=False)
+        risk.to_parquet(out / "county_risk.parquet", index=False)
+        hy.to_parquet(out / "county_hybrid_yield.parquet", index=False)
+        (out / "risk_report.json").write_text(json.dumps(report, indent=2, default=float))
+        plot_risk(risk, out / "crop_risk_map.png")
+    return {"report": report, "risk": risk, "hybrid_yield": hy}
+
+
+def plot_risk(risk: pd.DataFrame, path) -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    g = gpd.read_file(PROCESSED_DIR / "counties.gpkg")
+    hl = risk[(risk["scenario"] == HEADLINE[0]) & (risk["period"] == HEADLINE[1])]
+    g = g[~g["state_fips"].isin(["02", "15", "60", "66", "69", "72", "78"])]  # CONUS only (LOCA2 domain)
+    g = g.merge(hl[["fips", "crop_risk_score", "in_trial_range"]], on="fips", how="left").to_crs(5070)
+    fig, ax = plt.subplots(figsize=(10, 6), dpi=150)
+    g[g["in_trial_range"] == False].plot(ax=ax, color="#d9d9d9", hatch="///", edgecolor="none")  # noqa: E712
+    g[g["crop_risk_score"].notna()].plot(ax=ax, column="crop_risk_score", cmap="OrRd", legend=True,
+                                         legend_kwds={"shrink": 0.6, "label": "crop-risk score (0-100)"})
+    g.boundary.plot(ax=ax, lw=0.05, color="#999")
+    ax.set_title("Corn crop risk by county, SSP2-4.5 mid-century (2036-2065)\n"
+                 "grey hatched = climate outside what the trials covered (not projected)")
+    ax.set_axis_off()
+    fig.tight_layout()
+    fig.savefig(path)
+    plt.close(fig)
