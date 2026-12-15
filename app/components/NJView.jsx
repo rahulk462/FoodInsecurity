@@ -23,9 +23,16 @@ export default function NJView() {
             address, and that list is still being collected. To find food help now, call 211 or visit the Community FoodBank of
             New Jersey or Food Bank of South Jersey websites.</p>
         )}
+        {nj && nj.sites.length > 0 && (
+          <p className="card small">Black dots: {nj.sites.length} food pantries and meal programs from the Community FoodBank of
+            New Jersey locator, so far only around Essex and Union counties. This is not a full list. To find food help
+            anywhere in the state, call 211 or visit the Community FoodBank of New Jersey or Food Bank of South Jersey websites.
+            For a statewide view of food access, use the "Food access" layer: the share of residents with low incomes who live
+            far from a supermarket (USDA, 2019).</p>
+        )}
         <div style={{ overflowX: "auto" }}>
           <table className="t">
-            <thead><tr><th>County</th><th>Corn acres</th><th>Hot days at flowering (now → 2050)</th><th>Water shortfall, mm (now → 2050)</th><th>Yield change</th><th>Food insecure</th><th>Overlap</th><th>What the data shows</th></tr></thead>
+            <thead><tr><th>County</th><th>Corn acres</th><th>Hot days at flowering (now → 2050)</th><th>Water shortfall, mm (now → 2050)</th><th>Yield change</th><th>Food insecure</th><th>Low income, far from a supermarket</th><th>Overlap</th><th>What the data shows</th></tr></thead>
             <tbody>
               {rows.map((c) => (
                 <tr key={c.fips}>
@@ -33,6 +40,7 @@ export default function NJView() {
                   <td className="n">{num(c.heat0, 1)} → {num(c.heat, 1)}</td>
                   <td className="n">{num(c.def0)} → {num(c.def)}</td>
                   <td className="n">{signed(c.y, 1)}%</td><td className="n">{pct(c.fi)}</td>
+                  <td className="n">{pct(c.la)}</td>
                   <td className="n">{num(c.overlap)}</td>
                   <td className="small" style={{ minWidth: 280 }}>{c.note}</td>
                 </tr>

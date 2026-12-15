@@ -65,6 +65,7 @@ export default function CountyPanel({ fips, scen, onClose }) {
         <div className="stat"><b>{num(d.acres)}</b><span>acres of grain corn</span></div>
         <div className="stat"><b>{t.in ? signed(t.y) + "%" : "–"}</b><span>yield change, {label}</span></div>
         <div className="stat"><b>{pct(d.fi)}</b><span>food insecure ({d.fi_year})</span></div>
+        <div className="stat"><b>{pct(d.la)}</b><span>low income and far from a supermarket (USDA 2019)</span></div>
       </div>
       {d.note && <p className="small">{d.note}</p>}
       <h3 style={{ fontSize: 15, marginBottom: 2 }}>Stress projection</h3>

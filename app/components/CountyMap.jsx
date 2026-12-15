@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import DeckGL from "@deck.gl/react";
 import { GeoJsonLayer, ScatterplotLayer } from "@deck.gl/layers";
-import { LAYERS, SCENARIOS, RAMPS, HUNGER_DOMAIN, colourFor, getJSON, pct, num, signed, OUT_OF_RANGE } from "@/lib/data";
+import { LAYERS, SCENARIOS, RAMPS, SHARE_LAYERS, colourFor, getJSON, pct, num, signed, OUT_OF_RANGE } from "@/lib/data";
 import CountyPanel from "@/components/CountyPanel";
 
 const VIEWS = {
@@ -13,8 +13,8 @@ const VIEWS = {
 function Legend({ layer, region }) {
   const r = RAMPS[layer];
   const stops = [0, 0.25, 0.5, 0.75, 1].map((t) => `rgb(${r(t).join(",")}) ${t * 100}%`).join(",");
-  const d = HUNGER_DOMAIN[region];
-  const ends = layer === "hunger" ? [`${Math.round(d[0] * 100)}%`, `${Math.round(d[1] * 100)}%+`] : ["0", "100"];
+  const d = SHARE_LAYERS[layer]?.[1][region];
+  const ends = d ? [`${Math.round(d[0] * 100)}%`, `${Math.round(d[1] * 100)}%+`] : ["0", "100"];
   return (
     <div className="legend">
       <div><b>Colour:</b> {LAYERS[layer].legend}</div>
@@ -102,6 +102,7 @@ export default function CountyMap({ region = "us", sites = [] }) {
         <div className="tooltip" style={{ left: hover.x + 12, top: hover.y + 12 }}>
           <b>{hover.p.n}, {hover.p.s}</b><br />
           Food insecure: {pct(hover.p.fi)}<br />
+          Low income, far from a supermarket: {pct(hover.p.la)}<br />
           Crop risk: {hover.p["i" + scen] === 0 ? "not projected" : num(hover.p["r" + scen])}<br />
           Yield change: {hover.p["y" + scen] == null ? "–" : signed(hover.p["y" + scen]) + "%"}<br />
           Corn: {num(hover.p.ac)} acres

@@ -612,6 +612,34 @@ Union KY, Robeson NC, and two reservation counties, Thurston NE and Corson SD.
 | 14 | Phillips, AR | 86 | 75 | 22% | -7.1% | — |
 | 15 | Stoddard, MO | 85 | 87 | 18% | -8.4% | — |
 
+**D-805 (2026-12-15) — Food access: USDA Food Access Research Atlas 2019.**
+Rahul chose to replace a full NJ pantry list with a nationwide food-access
+measure. Source: the USDA ERS Food Access Research Atlas, 2019 Large Retailer
+Access Map (supermarkets, supercenters and large grocery stores; 2010 census
+tracts), downloaded from www.ers.usda.gov (`rr-fetch --source food-access`,
+module `data/food_access.py`). Headline county measure: the share of residents
+who have low incomes *and* live more than 1 mile (urban tracts) or 10 miles
+(rural tracts) from such a store in a straight line (`LALOWI1_10` summed over
+tracts ÷ 2010 population). We also keep the share of people living in
+"low income, low access" tracts (`LILATracts_1And10`). Tracts whose 2010
+county code is not a TIGER 2023 county (Connecticut's old counties, now
+planning regions) are placed in the county nearest their 2010 internal point;
+all 72,531 tracts are placed and 3,144 counties covered.
+*Why not the newer 2025 SNAP-authorized Retailer Access Map (released July
+2026)?* It counts distance to any SNAP-authorized store, convenience and dollar
+stores included, which says little about access to a full grocery. Also, its
+tract low-income counts add up to 71% of all US residents (235 of 331 million),
+far above the roughly one-third in the 2019 file, so its low-income low-access
+counts do not look usable yet. Revisit when ERS revises it.
+
+**D-806 (2026-12-15) — Food access is context, not part of the overlap score.**
+The overlap score stays crop risk × food insecurity (D-802), so the Phase 8
+ranking is unchanged. Food access is shown next to it (map layer, county
+panel, reports, NJ table). It does agree with the ranking: in the 25 top overlap
+counties the median share of low-income, low-access residents is 17%, against
+7% for all counties. Across counties it correlates only weakly with food
+insecurity (r = 0.21), so it adds information rather than repeating it.
+
 ## Phase 9: New Jersey local layer
 
 Run: `rr-run --crop corn --step nj` (`src/resilient_roots/nj/layer.py`).
@@ -646,6 +674,24 @@ population centres so it needs no extra service. It runs automatically once
 an automated pull from OpenStreetMap (Overpass API) failed: the cloud
 network's egress resets connections to overpass-api.de even after the host
 was allowed. See Q-4.
+**Update (D-905).** The list now has 20 verified sites; access is still
+not reported, for the reason given there.
+
+**D-905 (2026-12-15) — 20 pantry sites loaded; no "far from a pantry" numbers yet.**
+Rahul exported the Community FoodBank of NJ "Find Food" locator around Short
+Hills as a PDF: 20 partner pantries and meal programs in Essex and Union
+counties (the export stops at the nearest results). Addresses were geocoded
+with the Census geocoder (19 of 20); one (Oheb Shalom, 170 Scotland Rd) did not
+match and was placed from TIGER 2023 address ranges. Every row cites the
+locator and the export date. Pulling the full list from cfbnj.org directly was
+not possible: the site refuses automated requests. Because the list covers only
+part of two counties, the "residents more than 2 miles from a pantry" figure
+would count missing pantries as gaps (it showed 100% for most counties). So it
+is only computed for counties listed in
+`new_jersey.pantry_list_complete_counties` in config/settings.yaml, which is
+empty for now. Reports list only the pantries inside the county, labelled as a
+partial list. Statewide, the USDA food-access measure (D-805) takes its place.
+
 
 **D-904 (2026-12-15) — Result.**
 NJ's projected corn loss is modest: −3.7% to −6.5% for the average hybrid at
@@ -816,7 +862,8 @@ Deploying to Vercel needs his Vercel account (import the repo, root directory
   release later if the Manhattan plot is too sparse. Update (D-604): no
   significant peak at 2,243 SNPs, so a denser panel is the next step for
   the genome view.
-- **Q-4:** NJ food bank and pantry locations (D-903). Needs either a list
-  from Rahul (e.g. an export from the Community FoodBank of NJ agency
-  locator) or a working route to OpenStreetMap. Until then the NJ map shows
-  no pantry points and pantry access is not computed.
+- **Q-4:** NJ food bank and pantry locations (D-903). Partly answered
+  (D-905): 20 sites in Essex and Union from Rahul's locator export. Rahul then
+  chose the USDA Food Access Research Atlas as the statewide food-access layer
+  (D-805), so a complete pantry list is no longer needed. More exports can be
+  added to `data/manual/nj_food_network.csv` at any time.

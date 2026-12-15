@@ -84,7 +84,9 @@
 
 <h2>Food insecurity and where to get help</h2>
 <p>{{ fi_sentence }}</p>
+{% if access_sentence %}<p>{{ access_sentence }}</p>{% endif %}
 {% if pantries %}
+<p class="note">{{ pantry_note }}</p>
 <ul>{% for p in pantries %}<li>{{ p.name }}, {{ p.street }}, {{ p.city }} ({{ '%.1f' % p.miles }} miles from the county centre)</li>{% endfor %}</ul>
 {% else %}
 <p class="note">{{ pantry_note }}</p>
@@ -96,7 +98,7 @@
 </ul>
 
 <footer>
-  Sources: Genomes to Fields maize trials 2014–2024; LOCA2 climate projections (six models); USDA NASS county corn statistics; County Health Rankings (Feeding America Map the Meal Gap {{ c.data_year }}). Scores: crop risk {{ risk_txt }} of 100; overlap with food insecurity {{ overlap_txt }} of 100. Method details: docs/methods.md, decisions D-201 to D-1004. Generated {{ generated }}.
+  Sources: Genomes to Fields maize trials 2014–2024; LOCA2 climate projections (six models); USDA NASS county corn statistics; County Health Rankings (Feeding America Map the Meal Gap {{ c.data_year }}); USDA ERS Food Access Research Atlas 2019. Scores: crop risk {{ risk_txt }} of 100; overlap with food insecurity {{ overlap_txt }} of 100. Method details: docs/methods.md, decisions D-201 to D-1206. Generated {{ generated }}.
 </footer>
 </main>
 </body>

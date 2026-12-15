@@ -49,6 +49,10 @@ climate:
 
 new_jersey:
   state_fips: "34"
+  # Counties whose food-pantry list in data/manual/nj_food_network.csv is complete.
+  # "Residents far from a pantry" is only computed for these (D-905); the list
+  # we have covers part of Essex and Union, so none qualify yet.
+  pantry_list_complete_counties: []
 
 food_insecurity:
   # County Health Rankings & Roadmaps (CHR) national analytic CSVs. Measure v139
@@ -71,3 +75,14 @@ food_insecurity:
   # A CHR release reports Map the Meal Gap data from three years earlier
   # (2025 release = MMG 2022 data).
   chr_data_lag_years: 3
+
+food_access:
+  # USDA ERS Food Access Research Atlas, 2019 Large Retailer Access Map (LRAM;
+  # supermarkets, supercenters, large grocery stores; 2010 census tracts). See D-805
+  # for why not the 2025 SNAP-retailer map.
+  release: "Food Access Research Atlas 2019"
+  url: https://www.ers.usda.gov/media/5627/2019-large-retailer-access-map-lram-formerly-known-as-the-food-access-research-atlas-fara-data.zip
+  data_file: Food Access Research Atlas.csv
+  # 2010 tract internal points, to place tracts whose 2010 county code no longer
+  # exists (Connecticut planning regions, a few renamed/split counties).
+  tract_url: https://www2.census.gov/geo/tiger/TIGER2010/TRACT/2010/tl_2010_{state}_tract10.zip
