@@ -721,6 +721,44 @@ than listing unverified locations.
 what is confusing. Suggested pages: Salem County NJ (`34033.html`) and
 Washington County MS (`28151.html`).
 
+## Phase 11: Precompute for the app
+
+Run: `rr-run --crop corn --step export` (`src/resilient_roots/export/static.py`,
+≈ 15 s). Writes `app/public/data/` and copies the county reports to
+`app/public/reports/`.
+
+**D-1101 (2026-12-15) — App data is committed; analysis data is not.**
+D-002 keeps raw and processed data out of git. The app's static files are the
+exception: they are small, derived, and needed for a deploy that cannot run
+the Python pipeline. Total: counties GeoJSON 2.0 MB (≈ 0.6 MB gzipped, which
+static hosts serve automatically), hybrid rankings 0.37 MB, Manhattan data
+0.07 MB, NJ 0.01 MB, 3,109 per-county detail files 9.3 MB total (≈ 3 KB each,
+loaded one at a time when a county is clicked), reports 21 MB of HTML
+(≈ 7 KB each, fetched one at a time).
+
+**D-1102 (2026-12-15) — Geometry: CONUS only, simplified 1.5 km, 4 decimals.**
+Polygons are simplified in EPSG:5070 (metres) with topology preserved, then
+written in WGS84 with coordinates rounded to 4 decimals (≈ 10 m). Alaska,
+Hawaii and the territories are left out because LOCA2 covers CONUS only.
+Properties use short keys to keep the file small: `id`, `n` (name), `s`
+(state), `fi` (food-insecurity rate), `ac` (corn acres) and, per scenario/
+period key `m50`, `m85`, `h50`, `h85` (moderate/high emissions × 2050/2085):
+`r…` crop-risk score, `o…` overlap score, `y…` yield change %, `i…` inside
+trial range (1/0).
+
+**D-1103 (2026-12-15) — Per-county detail is split into one file per county.**
+`county/<fips>.json` holds the trend for the four scenario/period cells
+(stress, change, yield change with model range, risk, overlap, heat days,
+water deficit) and the 11 projected hybrids per cell. Splitting keeps the
+first page load to the GeoJSON alone.
+
+**D-1104 (2026-12-15) — Hybrid explorer and genome view data.**
+`hybrids.json` lists the 4,512 ranked hybrids (tester, environments, adjusted
+mean, shrunk slope, score, rank, quadrant) as rows plus column names.
+`manhattan.json` holds all 2,243 SNPs (chromosome, position, −log10 p, effect),
+the Bonferroni line, λ, slope heritability, and the 10 suggestive peaks with up
+to 15 nearest B73 v5 genes each.
+
 ## Open questions
 
 - **Q-1:** Map the Meal Gap terms of use: can the county file be committed, or
