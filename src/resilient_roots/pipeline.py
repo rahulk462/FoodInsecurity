@@ -21,6 +21,7 @@ STEPS: dict[str, tuple[str, str, int]] = {
     "risk": ("resilient_roots.risk.county", "project", 7),
     "overlay": ("resilient_roots.risk.overlay", "build", 8),
     "nj": ("resilient_roots.nj.layer", "build", 9),
+    "reports": ("resilient_roots.reports.county", "build", 10),
 }
 
 
