@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Treasure County, MT: corn, climate and food</title>
+<style>
+  :root { --ink:#1d2a2a; --muted:#5d6b6b; --line:#d9dfdc; --warm:#b4491f; --cool:#2f6f8f; --ok:#3c7a4a; --paper:#fbfaf6; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:15px/1.5 Georgia, "Iowan Old Style", serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 28px 28px 20px; }
+  header { border-bottom: 3px solid var(--ink); padding-bottom: 10px; margin-bottom: 16px; }
+  .kicker { font: 600 11px/1.2 system-ui, sans-serif; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+  h1 { font-size: 28px; line-height:1.15; margin: 4px 0 6px; }
+  .lede { font-size: 17px; margin: 0; }
+  h2 { font: 700 13px/1.2 system-ui, sans-serif; letter-spacing:.06em; text-transform:uppercase; margin: 20px 0 8px; color:var(--muted); }
+  .grid { display:grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .stat { border:1px solid var(--line); background:#fff; padding:10px 12px; }
+  .stat b { display:block; font: 700 24px/1.1 system-ui, sans-serif; }
+  .stat span { font-size: 12.5px; color: var(--muted); }
+  table { width:100%; border-collapse: collapse; font: 13.5px/1.4 system-ui, sans-serif; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }
+  th { font-weight:600; color:var(--muted); font-size:12px; }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .good { color: var(--ok); } .bad { color: var(--warm); }
+  ul { margin: 6px 0; padding-left: 20px; } li { margin: 3px 0; }
+  .note { font-size: 13px; color: var(--muted); }
+  footer { margin-top: 18px; border-top:1px solid var(--line); padding-top:8px; font: 11.5px/1.45 system-ui, sans-serif; color: var(--muted); }
+  svg text { font: 11px system-ui, sans-serif; fill: var(--ink); }
+  @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } h1 { font-size: 23px; } main { padding: 18px; } }
+  @media print { body { background:#fff; } main { padding: 0; } @page { size: letter; margin: 14mm; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="kicker">Resilient Roots · county report · MT 30103</div>
+  <h1>Treasure County, Montana</h1>
+  <p class="lede">Corn is grown here, but the projected climate is beyond what our field trials covered, so we do not estimate future yields.</p>
+</header>
+
+<div class="grid">
+  <div class="stat"><b>2,210</b><span>acres of grain corn harvested each year</span></div>
+  <div class="stat"><b class="">n/a</b><span>change in corn yield by about 2050, if emissions stay moderate</span></div>
+  <div class="stat"><b>11%</b><span>of residents could not always afford enough food (2022)</span></div>
+</div>
+
+<h2>How the risk grows over time</h2>
+
+<p>We could not estimate corn yields here: the projected climate is hotter or drier than any of the field trials, and we do not guess beyond the data.</p>
+
+
+<h2>Which corn varieties hold up best</h2>
+
+<p>No variety projections, for the same reason as above.</p>
+
+
+<h2>Food insecurity and where to get help</h2>
+<p>In 2022, about 11% of people here (70) were food insecure, higher than in 16% of US counties.</p>
+
+<p class="note">We do not have a verified list of food pantries for this county yet. To find help nearby, use Feeding America&#39;s food bank finder (feedingamerica.org/find-your-local-foodbank) or call 211.</p>
+
+
+<h2>What to keep in mind</h2>
+<ul>
+  <li>These are estimates built from field trials and climate models, not forecasts for any single year.</li><li>Corn acreage comes from the Census of Agriculture, which is updated only every five years.</li><li>We assume rain-fed fields. Irrigated farms would lose less to dry spells.</li><li>We do not include changes farmers will make, like planting earlier or buying newer seed.</li><li>Fewer than 5,000 people live here, so the food-insecurity rate is less certain.</li><li>Climate models disagree a lot about this county; treat the yield change as rough.</li><li>Food insecurity numbers are from 2022 and may have changed since.</li>
+</ul>
+
+<footer>
+  Sources: Genomes to Fields maize trials 2014–2024; LOCA2 climate projections (six models); USDA NASS county corn statistics; County Health Rankings (Feeding America Map the Meal Gap 2022). Scores: crop risk n/a of 100; overlap with food insecurity n/a of 100. Method details: docs/methods.md, decisions D-201 to D-1004. Generated 2026-12-15.
+</footer>
+</main>
+</body>
+</html>

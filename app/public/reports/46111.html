@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sanborn County, SD: corn, climate and food</title>
+<style>
+  :root { --ink:#1d2a2a; --muted:#5d6b6b; --line:#d9dfdc; --warm:#b4491f; --cool:#2f6f8f; --ok:#3c7a4a; --paper:#fbfaf6; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:15px/1.5 Georgia, "Iowan Old Style", serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 28px 28px 20px; }
+  header { border-bottom: 3px solid var(--ink); padding-bottom: 10px; margin-bottom: 16px; }
+  .kicker { font: 600 11px/1.2 system-ui, sans-serif; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+  h1 { font-size: 28px; line-height:1.15; margin: 4px 0 6px; }
+  .lede { font-size: 17px; margin: 0; }
+  h2 { font: 700 13px/1.2 system-ui, sans-serif; letter-spacing:.06em; text-transform:uppercase; margin: 20px 0 8px; color:var(--muted); }
+  .grid { display:grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .stat { border:1px solid var(--line); background:#fff; padding:10px 12px; }
+  .stat b { display:block; font: 700 24px/1.1 system-ui, sans-serif; }
+  .stat span { font-size: 12.5px; color: var(--muted); }
+  table { width:100%; border-collapse: collapse; font: 13.5px/1.4 system-ui, sans-serif; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }
+  th { font-weight:600; color:var(--muted); font-size:12px; }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .good { color: var(--ok); } .bad { color: var(--warm); }
+  ul { margin: 6px 0; padding-left: 20px; } li { margin: 3px 0; }
+  .note { font-size: 13px; color: var(--muted); }
+  footer { margin-top: 18px; border-top:1px solid var(--line); padding-top:8px; font: 11.5px/1.45 system-ui, sans-serif; color: var(--muted); }
+  svg text { font: 11px system-ui, sans-serif; fill: var(--ink); }
+  @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } h1 { font-size: 23px; } main { padding: 18px; } }
+  @media print { body { background:#fff; } main { padding: 0; } @page { size: letter; margin: 14mm; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="kicker">Resilient Roots · county report · SD 46111</div>
+  <h1>Sanborn County, South Dakota</h1>
+  <p class="lede">Corn here faces a large squeeze from hotter, drier summers: about 11% less grain by mid-century for a typical variety, more under high emissions.</p>
+</header>
+
+<div class="grid">
+  <div class="stat"><b>58,000</b><span>acres of grain corn harvested each year</span></div>
+  <div class="stat"><b class="bad">-11%</b><span>change in corn yield by about 2050, if emissions stay moderate</span></div>
+  <div class="stat"><b>10%</b><span>of residents could not always afford enough food (2022)</span></div>
+</div>
+
+<h2>How the risk grows over time</h2>
+
+<p>Each bar is the expected drop (or gain) in corn yield for a typical variety, compared with 1991–2020. The thin line shows the range across six climate models.</p>
+<svg viewBox="0 0 700 146" width="100%" role="img" aria-label="Yield change by period and emissions path">
+  
+  <line x1="240" y1="4" x2="240" y2="140" stroke="#999"/>
+  
+  <text x="0" y="21">Around 2050, moderate emissions</text>
+  
+  
+  <rect x="240" y="9" width="120.22678267771064" height="16" fill="#b4491f" opacity=".8"/>
+  <line x1="256.06710408775245" x2="446.6546761780322" y1="17" y2="17" stroke="#1d2a2a" stroke-width="1.5"/>
+  <text x="452.6546761780322" y="21">-11%</text>
+  
+  
+  <text x="0" y="55">Around 2085, moderate emissions</text>
+  
+  
+  <rect x="240" y="43" width="178.56175248276668" height="16" fill="#b4491f" opacity=".8"/>
+  <line x1="295.96131834011754" x2="570.4347826086957" y1="51" y2="51" stroke="#1d2a2a" stroke-width="1.5"/>
+  <text x="576.4347826086957" y="55">-16%</text>
+  
+  
+  <text x="0" y="89">Around 2050, high emissions</text>
+  
+  
+  <rect x="240" y="77" width="133.10067111009877" height="16" fill="#b4491f" opacity=".8"/>
+  <line x1="265.6295698935007" x2="472.73160450759735" y1="85" y2="85" stroke="#1d2a2a" stroke-width="1.5"/>
+  <text x="478.73160450759735" y="89">-12%</text>
+  
+  
+  <text x="0" y="123">Around 2085, high emissions</text>
+  
+  <text x="248" y="123" fill="#5d6b6b">not estimated: beyond what the field trials covered</text>
+  
+  
+</svg>
+
+
+<h2>Which corn varieties hold up best</h2>
+
+<p>Projected average yield around 2050 (moderate emissions), in tons per hectare. The range covers ordinary good and bad years.</p>
+<table>
+  <tr><th>Variety (test cross)</th><th>Group</th><th>Typical yield</th><th>Bad year – good year</th></tr>
+  
+  <tr><td>MO44_PHW65_0128/LH195</td><td class="good">most resilient</td>
+      <td class="num">11.8</td><td class="num">11.8 – 11.9</td></tr>
+  
+  <tr><td>PHHV4/LH185</td><td class="good">most resilient</td>
+      <td class="num">11.5</td><td class="num">10.4 – 12.4</td></tr>
+  
+  <tr><td>W10004_0628/PHP02</td><td class="good">most resilient</td>
+      <td class="num">10.5</td><td class="num">9.7 – 11.2</td></tr>
+  
+  <tr><td>a typical variety</td><td class="">average</td>
+      <td class="num">8.1</td><td class="num">6.6 – 9.3</td></tr>
+  
+  <tr><td>GEMS-0227_FBLL_0002/PHP02</td><td class="bad">least resilient</td>
+      <td class="num">5.3</td><td class="num">3.0 – 7.4</td></tr>
+  
+  <tr><td>GEMS-0061_3AZA1_0012/PHP02</td><td class="bad">least resilient</td>
+      <td class="num">4.7</td><td class="num">2.8 – 6.4</td></tr>
+  
+</table>
+<p class="note">These are experimental crosses from public field trials, not seed you can buy. They show how much the choice of genetics can matter: here the most resilient ones out-yield the least resilient by about 6.3 tons per hectare (78% of a typical yield) in a typical year.</p>
+
+
+<h2>Food insecurity and where to get help</h2>
+<p>In 2022, about 10% of people here (240) were food insecure, higher than in 11% of US counties.</p>
+
+<p class="note">We do not have a verified list of food pantries for this county yet. To find help nearby, use Feeding America&#39;s food bank finder (feedingamerica.org/find-your-local-foodbank) or call 211.</p>
+
+
+<h2>What to keep in mind</h2>
+<ul>
+  <li>These are estimates built from field trials and climate models, not forecasts for any single year.</li><li>We assume rain-fed fields. Irrigated farms would lose less to dry spells.</li><li>We do not include changes farmers will make, like planting earlier or buying newer seed.</li><li>Fewer than 5,000 people live here, so the food-insecurity rate is less certain.</li><li>Food insecurity numbers are from 2022 and may have changed since.</li>
+</ul>
+
+<footer>
+  Sources: Genomes to Fields maize trials 2014–2024; LOCA2 climate projections (six models); USDA NASS county corn statistics; County Health Rankings (Feeding America Map the Meal Gap 2022). Scores: crop risk 84 of 100; overlap with food insecurity 30 of 100. Method details: docs/methods.md, decisions D-201 to D-1004. Generated 2026-12-15.
+</footer>
+</main>
+</body>
+</html>
