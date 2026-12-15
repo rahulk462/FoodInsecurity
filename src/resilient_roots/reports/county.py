@@ -63,6 +63,7 @@ def caveats(c: pd.Series) -> list[str]:
     k = ["These are estimates built from field trials and climate models, not forecasts for any single year."]
     if c.get("acres_source", "") and str(c.get("acres_source")).startswith("census"):
         k.append("Corn acreage comes from the Census of Agriculture, which is updated only every five years.")
+    k.append("The yield losses may be too high. At the same farm site, yields drop only about half as much in a hot, dry year as our estimate assumes, so the real loss could be about half of what is shown.")
     k.append("We assume rain-fed fields. Irrigated farms would lose less to dry spells.")
     k.append("We do not include changes farmers will make, like planting earlier or buying newer seed.")
     if c.get("check_small_population"):
