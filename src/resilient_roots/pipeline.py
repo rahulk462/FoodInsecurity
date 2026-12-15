@@ -17,6 +17,7 @@ STEPS: dict[str, tuple[str, str, int]] = {
     "genotypes": ("resilient_roots.genomics.matrix", "build", 3),
     "stress": ("resilient_roots.envs.stress", "build", 4),
     "models": ("resilient_roots.models.gp", "run", 5),
+    "resilience": ("resilient_roots.genomics.resilience", "build", 6),
 }
 
 
