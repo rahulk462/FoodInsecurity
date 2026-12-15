@@ -783,15 +783,22 @@ is Rahul's to write); methods and limitations in plain language with the
 cross-validation table.
 
 **D-1205 (2026-12-15) — Story page uses Rahul's own text.**
-Rewritten from Rahul's essay (Millburn, the CMU course, the study group),
-lightly edited for the web; college-application material removed at his
-request. The Thatha section stays a marked placeholder until he supplies
-details; nothing about his family is invented.
+Rewritten from Rahul's own text about Thatha (a plant genetics researcher in
+India's Green Revolution in the 1970s), volunteering at a food pantry, and
+his dad's remark, lightly edited for the web. College-application material
+(courses, faculty, campus) is left out at his request. Nothing about his
+family beyond what he wrote is added.
 
 **D-1203 (2026-12-15) — Checked in headless Chromium.**
 Desktop (1280 px) and phone (390 px) screenshots of every page with no console
 errors. On phones the county panel becomes a bottom sheet and the menu
 scrolls sideways.
+
+**D-1206 (2026-12-15) — Vercel settings pinned in `app/vercel.json`.**
+Framework `nextjs`, install `npm ci`, build `npm run build`, and
+`engines.node >= 20.9` (Next 16's minimum), so Vercel builds the same way
+whatever the project's dashboard preset says. Checked with a fresh clone of
+main: `npm ci && npm run build` succeeds and writes the static site to `out/`.
 
 **D-1204 (2026-12-15) — Deployment is Rahul's step.**
 Deploying to Vercel needs his Vercel account (import the repo, root directory
