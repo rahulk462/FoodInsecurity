@@ -13,14 +13,16 @@ cell is counted once, by the first region (alphabetical) that contains it.
 Raw files are deleted once aggregated; the URL, size and SHA-256 of each is
 still logged to data/raw/MANIFEST.jsonl.
 
-Output: data/processed/climate/loca2_county_monthly.parquet with columns
+Output: data/processed/climate/loca2_county_monthly/model=<name>.parquet (one
+file per model, ~110 MB each; ``pd.read_parquet`` on the folder reads them all), columns
 fips, model, member, scenario, year, month, tasmax_c, tasmin_c, pr_mm_day.
 """
 from __future__ import annotations
 
 import re
 import tempfile
-from concurrent.futures import ThreadPoolExecutor, as_completed
+import pickle
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -32,8 +34,21 @@ from resilient_roots.data.http import download, session
 
 SOURCE = "ucsd_loca2_monthly"
 OUT_DIR = PROCESSED_DIR / "climate"
-OUTPUT = OUT_DIR / "loca2_county_monthly.parquet"
+OUTPUT = OUT_DIR / "loca2_county_monthly"  # one parquet file per model; pd.read_parquet(OUTPUT) reads all
 PART_DIR = OUT_DIR / "loca2_parts"
+GRID_CACHE = OUT_DIR / "loca2_county_grid.pkl"
+
+_GRID = None  # set in each worker process
+
+
+def _init_worker(path: str) -> None:
+    global _GRID
+    with open(path, "rb") as fh:
+        _GRID = pickle.load(fh)
+
+
+def _work(f: "RemoteFile", tmp: str) -> Path:
+    return process(f, _GRID, Path(tmp), session())
 
 NON_CONUS = {"02", "15", "60", "66", "69", "72", "78"}
 _HREF = re.compile(r'href="([^"?/][^"]*)"')
@@ -218,12 +233,20 @@ def process(f: RemoteFile, grid: CountyGrid, tmp: Path, sess) -> Path:
         "sum": sums[t_idx, c_idx].astype("float64"), "n": counts[t_idx, c_idx].astype("int32"),
     })
     part.parent.mkdir(parents=True, exist_ok=True)
-    df.to_parquet(part, index=False)
+    tmp_part = part.with_suffix(".tmp")
+    df.to_parquet(tmp_part, index=False)
+    tmp_part.replace(part)  # a killed run never leaves a half-written part
     return part
 
 
 def build_grid(files: list[RemoteFile], tmp: Path, sess) -> CountyGrid:
-    """Read one file per region for the lat/lon axes, then assign cells to counties."""
+    """Read one file per region for the lat/lon axes, then assign cells to counties.
+
+    The result is cached in GRID_CACHE (delete it to rebuild).
+    """
+    if GRID_CACHE.exists():
+        with open(GRID_CACHE, "rb") as fh:
+            return pickle.load(fh)
     grid = CountyGrid(PROCESSED_DIR / "counties.gpkg")
     axes: dict[str, tuple[np.ndarray, np.ndarray]] = {}
     for region in sorted({f.region for f in files}):
@@ -235,21 +258,42 @@ def build_grid(files: list[RemoteFile], tmp: Path, sess) -> CountyGrid:
         axes[region] = (lat, lon)
         grid.add_region(region, lat, lon)
     grid.fill_empty(axes)
+    grid.counties = None  # geometry is not needed after mapping; keeps the cache small
+    with open(GRID_CACHE, "wb") as fh:
+        pickle.dump(grid, fh)
     return grid
 
 
 def combine() -> Path:
-    parts = sorted(PART_DIR.rglob("*.parquet"))
-    df = pd.concat([pd.read_parquet(p) for p in parts], ignore_index=True)
-    df = df[~df["fips"].str[:2].isin(NON_CONUS)]
+    """Merge per-file parts into one parquet file per model (bounded memory, small files)."""
     keys = ["fips", "model", "member", "scenario", "year", "month", "var"]
-    g = df.groupby(keys, observed=True)[["sum", "n"]].sum()
-    g["value"] = g["sum"] / g["n"]
-    wide = g["value"].unstack("var").reset_index()
-    wide.columns.name = None
-    wide.to_parquet(OUTPUT, index=False)
-    print(f"  wrote {OUTPUT} ({len(wide):,} rows, {wide['fips'].nunique():,} counties, "
-          f"{wide['model'].nunique()} models)")
+    cols = ["fips", "model", "member", "scenario", "year", "month", "tasmax_c", "tasmin_c", "pr_mm_day"]
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    rows, counties = 0, set()
+    for model_dir in sorted(p for p in PART_DIR.iterdir() if p.is_dir()):
+        df = pd.concat(
+            [pd.read_parquet(p, columns=keys + ["sum", "n"]) for p in sorted(model_dir.glob("*.parquet"))],
+            ignore_index=True,
+        )
+        df = df[~df["fips"].str[:2].isin(NON_CONUS)]
+        for c in ("fips", "model", "member", "scenario", "var"):
+            df[c] = df[c].astype("category")
+        g = df.groupby(keys, observed=True)[["sum", "n"]].sum()
+        del df
+        wide = (g["sum"] / g["n"]).astype("float32").unstack("var").reset_index()
+        wide.columns.name = None
+        for c in ("fips", "model", "member", "scenario"):
+            wide[c] = wide[c].astype(str)
+        for c in cols[6:]:
+            if c not in wide:
+                wide[c] = np.float32("nan")
+        out = OUTPUT / f"model={model_dir.name}.parquet"
+        wide[cols].to_parquet(out.with_suffix(".tmp"), index=False, compression="zstd")
+        out.with_suffix(".tmp").replace(out)
+        rows += len(wide)
+        counties |= set(wide["fips"].unique())
+        print(f"    {model_dir.name}: {len(wide):,} rows")
+    print(f"  wrote {OUTPUT} ({rows:,} rows, {len(counties):,} counties)")
     return OUTPUT
 
 
@@ -274,8 +318,10 @@ def fetch(overwrite: bool = False, dry_run: bool = False, workers: int | None = 
         todo = [f for f in files if not (PART_DIR / f.model / f"{f.stem}.parquet").exists()]
         print(f"  {len(files) - len(todo)} files already aggregated, {len(todo)} to go")
         failed = []
-        with ThreadPoolExecutor(workers or cfg.get("workers", 4)) as pool:
-            futs = {pool.submit(process, f, grid, tmp, session()): f for f in todo}
+        # Processes, not threads: NetCDF decoding holds the GIL, so threads ran one at a time.
+        with ProcessPoolExecutor(workers or cfg.get("workers", 4), initializer=_init_worker,
+                                 initargs=(str(GRID_CACHE),)) as pool:
+            futs = {pool.submit(_work, f, str(tmp)): f for f in todo}
             for i, fut in enumerate(as_completed(futs), 1):
                 try:
                     fut.result()
