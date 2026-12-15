@@ -1,6 +1,7 @@
 # Project-wide settings (not crop-specific).
 nass:
-  years: [2000, 2024]          # inclusive range of county estimates to pull
+  years: [2000, 2025]          # inclusive range of annual county survey estimates (D-113)
+  census_years: [2002, 2007, 2012, 2017, 2022]  # Census of Agriculture county totals, fills gaps like NJ after 2016 (D-113)
   api_url: https://quickstats.nass.usda.gov/api/api_GET/
   api_key_env: NASS_API_KEY    # free key: https://quickstats.nass.usda.gov/api
 
