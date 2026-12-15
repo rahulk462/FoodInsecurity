@@ -53,6 +53,7 @@ def counties_geojson(ov: pd.DataFrame, nj_fips: set) -> dict:
         p = {}
         first = sub.iloc[0]
         p["fi"] = _r(first["fi_rate"], 3)
+        p["la"] = _r(first.get("la_lowinc_share"), 3)   # low income + low food access share (USDA 2019)
         p["ac"] = int(first["acres"]) if pd.notna(first["acres"]) else 0
         for _, r in sub.iterrows():
             k = SCEN[r["scenario"]] + PER[r["period"]]
@@ -90,7 +91,8 @@ def county_details(ov, hy, nj_notes) -> dict[str, dict]:
         first = sub.iloc[0]
         d = {"fips": f, "name": first["county_name"], "state": first["state_abbr"],
              "acres": _r(first["acres"], 0), "fi": _r(first["fi_rate"], 3), "fi_year": int(first["data_year"])
-             if pd.notna(first["data_year"]) else None, "pop": _r(first["population_est"], 0), "trend": [],
+             if pd.notna(first["data_year"]) else None, "pop": _r(first["population_est"], 0),
+             "la": _r(first.get("la_lowinc_share"), 3), "la_pop": _r(first.get("la_lowinc_pop"), 0), "trend": [],
              "hybrids": {}}
         for _, r in sub.iterrows():
             k = SCEN[r["scenario"]] + PER[r["period"]]
@@ -144,11 +146,12 @@ def build(crop: Crop, write: bool = True) -> dict:
                  "h2": _r(rep6["h2_fw_slope_snp"], 3), "peaks": peaks, "reference": "B73 RefGen_v5"}
     nj_out = {"counties": [{"fips": r.fips, "name": r.county_name, "acres": _r(r.acres, 0), "fi": _r(r.fi_rate, 3),
                             "y": _r(r.yield_change_pct_avg_hybrid, 1), "risk": _r(r.crop_risk_score, 1),
-                            "overlap": _r(r.overlap_score, 1), "heat0": _r(r.baseline_heat_days_flower, 1),
+                            "overlap": _r(r.overlap_score, 1), "la": _r(getattr(r, "la_lowinc_share", None), 3), "heat0": _r(r.baseline_heat_days_flower, 1),
                             "heat": _r(r.heat_days_flower, 1), "def0": _r(r.baseline_water_deficit_mm, 0),
                             "def": _r(r.water_deficit_mm, 0), "note": r.note} for r in nj.itertuples()],
               "sites": [{"name": s.name, "type": s.type, "addr": f"{s.street}, {s.city}", "lat": s.lat, "lon": s.lon}
-                        for s in sites.itertuples()]}
+                        for s in sites.itertuples()],
+              "sites_partial": True}
     meta = {
         "built": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "crop": crop.key, "scenarios": {"m": "moderate emissions (SSP2-4.5)", "h": "high emissions (SSP5-8.5)"},
@@ -157,7 +160,8 @@ def build(crop: Crop, write: bool = True) -> dict:
         "cv": cv.round(3).to_dict("records"),
         "sources": ["Genomes to Fields 2014–2024 (G2F GxE competition release)", "LOCA2 CMIP6 (UCSD)",
                     "USDA NASS Quick Stats", "County Health Rankings 2025 (Map the Meal Gap 2022)",
-                    "Census TIGER 2023", "MaizeGDB B73 v5"],
+                    "USDA ERS Food Access Research Atlas 2019", "Census TIGER 2023", "MaizeGDB B73 v5",
+                    "Community FoodBank of NJ Find Food locator (partial NJ pantry list)"],
     }
     sizes = {}
     if write:

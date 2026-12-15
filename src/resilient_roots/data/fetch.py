@@ -4,6 +4,7 @@ Examples
 --------
     python -m resilient_roots.data.fetch --source tiger
     python -m resilient_roots.data.fetch --source food-insecurity
+    python -m resilient_roots.data.fetch --source food-access
     python -m resilient_roots.data.fetch --source nass --crop corn
     python -m resilient_roots.data.fetch --source g2f --crop corn --dry-run
     python -m resilient_roots.data.fetch --source all --crop corn
@@ -15,9 +16,9 @@ import sys
 
 from resilient_roots.config import available_crops, load_crop
 from resilient_roots.config import settings
-from resilient_roots.data import food_insecurity, g2f, loca2, loca2_ucsd, nass, nj_food_network, tiger
+from resilient_roots.data import food_access, food_insecurity, g2f, loca2, loca2_ucsd, nass, nj_food_network, tiger
 
-SOURCES = ["tiger", "food-insecurity", "nass", "g2f", "loca2", "manual-check"]
+SOURCES = ["tiger", "food-insecurity", "food-access", "nass", "g2f", "loca2", "manual-check"]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -38,6 +39,8 @@ def main(argv: list[str] | None = None) -> int:
                 tiger.build_county_table(path)
             elif src == "food-insecurity":
                 food_insecurity.build(food_insecurity.fetch(args.overwrite))
+            elif src == "food-access":
+                food_access.build(food_access.fetch(args.overwrite))
             elif src == "nass":
                 nass.fetch(crop, args.overwrite)
             elif src == "g2f":

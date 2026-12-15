@@ -2,7 +2,8 @@
 
 Overlap score = geometric mean of the crop-risk percentile and the food-insecurity
 percentile (0-100): high only when both are high (D-802). Each top county is
-checked for known data artifacts (D-803).
+checked for known data artifacts (D-803). USDA food-access measures are joined
+as context; they do not change the overlap score (D-806).
 """
 from __future__ import annotations
 
@@ -25,6 +26,16 @@ def food_insecurity_latest() -> pd.DataFrame:
     return fi[["fips", "release_year", "data_year", "fi_rate", "fi_count", "population_est"]]
 
 
+FOOD_ACCESS_COLS = ["la_lowinc_share", "la_lowinc_pop", "lila_share", "lila_pop", "n_lila_tracts"]
+
+
+def food_access() -> pd.DataFrame:
+    path = PROCESSED_DIR / "food_access.parquet"
+    if not path.exists():  # optional layer: run `rr-fetch --source food-access`
+        return pd.DataFrame(columns=["fips"] + FOOD_ACCESS_COLS)
+    return pd.read_parquet(path)[["fips"] + FOOD_ACCESS_COLS]
+
+
 def tertile(x: pd.Series) -> pd.Series:
     return pd.qcut(x.rank(method="first"), 3, labels=[1, 2, 3]).astype("Int64")
 
@@ -34,7 +45,7 @@ def build(crop: Crop, write: bool = True) -> dict:
     risk = pd.read_parquet(d / "risk" / "county_risk.parquet")
     risk = risk[risk["period"] != "baseline"]
     fi = food_insecurity_latest()
-    m = risk.merge(fi, on="fips", how="left")
+    m = risk.merge(fi, on="fips", how="left").merge(food_access(), on="fips", how="left")
     m["fi_pct"] = np.nan
     m["overlap_score"] = np.nan
     m["bivariate_class"] = None
@@ -63,7 +74,7 @@ def build(crop: Crop, write: bool = True) -> dict:
     hl = m[(m["scenario"] == HEADLINE[0]) & (m["period"] == HEADLINE[1])]
     top = hl.sort_values("overlap_score", ascending=False).head(TOP_N)
     cols = ["fips", "county_name", "state_abbr", "overlap_score", "crop_risk_score", "fi_rate", "fi_pct",
-            "yield_change_pct_avg_hybrid", "acres", "population_est", "n_flags"] + flags
+            "yield_change_pct_avg_hybrid", "acres", "population_est", "la_lowinc_share", "n_flags"] + flags
     unmatched = sorted(set(risk["fips"]) - set(fi["fips"]))
     report = {
         "fi_release": int(fi["release_year"].iloc[0]), "fi_data_year": int(fi["data_year"].iloc[0]),
@@ -71,6 +82,10 @@ def build(crop: Crop, write: bool = True) -> dict:
         "counties_with_overlap": int(hl["overlap_score"].notna().sum()),
         "risk_counties_without_fi": len(unmatched), "examples_without_fi": unmatched[:10],
         "corr_risk_fi_headline": float(hl[["crop_risk_score", "fi_rate"]].corr().iloc[0, 1]),
+        "counties_with_food_access": int(hl["la_lowinc_share"].notna().sum()),
+        "corr_fi_low_access": float(hl[["fi_rate", "la_lowinc_share"]].corr().iloc[0, 1]),
+        "top_median_low_access": float(top["la_lowinc_share"].median()),
+        "all_median_low_access": float(hl["la_lowinc_share"].median()),
         "top_flag_counts": top[flags].sum().astype(int).to_dict(),
         "top_states": top["state_abbr"].value_counts().to_dict(),
     }

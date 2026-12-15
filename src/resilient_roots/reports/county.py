@@ -121,15 +121,22 @@ def build(crop: Crop, write: bool = True, fips: list[str] | None = None) -> dict
                        "No food-insecurity estimate is available for this county.")
         pantries, pantry_note = [], (f"We do not have a verified list of food pantries for this county yet. "
                                      f"To find help nearby, use {FIND_FOOD} or call 211.")
-        if len(sites) and c["state_abbr"] == "NJ":
-            dist = haversine_miles(c["lat"], c["lon"], sites["lat"].to_numpy(), sites["lon"].to_numpy())
-            near = sites.assign(miles=dist).nsmallest(5, "miles")
-            pantries = near.to_dict("records")
+        here = sites[sites["county_fips"].astype(str) == f] if len(sites) else sites
+        if len(here):  # D-905: only sites inside the county; the list is partial
+            dist = haversine_miles(c["lat"], c["lon"], here["lat"].to_numpy(), here["lon"].to_numpy())
+            pantries = here.assign(miles=dist).nsmallest(5, "miles").to_dict("records")
+            pantry_note = (f"Some food pantries in this county (our list is not complete yet). "
+                           f"For more, use {FIND_FOOD} or call 211.")
+        la = c.get("la_lowinc_share")
+        access_sentence = (f"About {la:.0%} of residents ({c['la_lowinc_pop']:,.0f} people) have low incomes and live more "
+                           "than a mile from a supermarket or large grocery store (more than 10 miles in rural areas), "
+                           "according to the USDA's 2019 Food Access Research Atlas."
+                           if la is not None and pd.notna(la) else "")
         html = tpl.render(
             c=c, lede=lede(c, mid), mid=mid, trend=[t for t in trend] if vals else [],
             chart_max=max(vals) if vals else 1, hybrids=hybrids, gap_txt=gap_txt,
             acres_txt=_round_acres(c["acres"]), fi_txt=f"{fi:.0%}" if pd.notna(fi) else "n/a",
-            fi_sentence=fi_sentence, pantries=pantries, pantry_note=pantry_note, caveats=caveats(c),
+            fi_sentence=fi_sentence, access_sentence=access_sentence, pantries=pantries, pantry_note=pantry_note, caveats=caveats(c),
             risk_txt=f"{c['crop_risk_score']:.0f}" if pd.notna(c["crop_risk_score"]) else "n/a",
             overlap_txt=f"{c['overlap_score']:.0f}" if pd.notna(c["overlap_score"]) else "n/a", generated=gen)
         if write:

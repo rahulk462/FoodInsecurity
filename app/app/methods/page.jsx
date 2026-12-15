@@ -12,6 +12,8 @@ export default function Methods() {
         <li><b>Future climate:</b> LOCA2 downscaled projections from six global climate models, moderate (SSP2-4.5) and high (SSP5-8.5) emissions, averaged to counties.</li>
         <li><b>Corn:</b> USDA NASS county acreage and yield (survey 2018–2025; Census of Agriculture where the survey has no county number, as in New Jersey).</li>
         <li><b>Food insecurity:</b> Feeding America's Map the Meal Gap (2022 data) as republished by County Health Rankings 2025.</li>
+        <li><b>Food access:</b> USDA Food Access Research Atlas (2019): residents with low incomes who live more than 1 mile (urban) or 10 miles (rural) from a supermarket or large grocery store, summed from census tracts to counties.</li>
+        <li><b>New Jersey pantries:</b> 20 pantries and meal programs from the Community FoodBank of New Jersey locator, around Essex and Union counties only. Addresses checked with the Census geocoder.</li>
       </ul>
       <h2>Steps</h2>
       <ol>
@@ -33,6 +35,8 @@ export default function Methods() {
         <li>The genome scan found no single marker that passes the significance threshold. Candidate genes are leads only.</li>
         <li>Crop risk measures exposure of corn production. It does not mean local residents eat that corn; most field corn becomes feed, ethanol or exports.</li>
         <li>Food insecurity figures are from 2022 and are county averages that hide differences within a county.</li>
+        <li>Food access is from 2019 and measures distance in a straight line, not travel time. It is shown next to the overlap score, not added into it.</li>
+        <li>The New Jersey pantry list is partial, so we do not report how far residents live from a pantry.</li>
       </ul>
     </div></div>
   );

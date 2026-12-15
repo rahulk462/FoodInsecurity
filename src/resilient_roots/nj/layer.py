@@ -82,6 +82,10 @@ def county_note(r: pd.Series) -> str:
     s.append(f"About {r['fi_rate']:.0%} of residents were food insecure in {int(r['data_year'])}"
              f" ({'above' if r['fi_rate'] > r['nj_fi_median'] else 'at or below'} the NJ county median of "
              f"{r['nj_fi_median']:.0%}).")
+    la = r.get("la_lowinc_share")
+    if la is not None and pd.notna(la):
+        s.append(f"About {la:.0%} of residents have low incomes and live more than a mile (10 miles in rural areas)"
+                 " from a supermarket or large grocery store (USDA, 2019).")
     if not r["in_trial_range"]:
         s.append("Its projected climate is outside what the field trials covered, so no yield numbers are given.")
     return " ".join(s)
@@ -102,7 +106,11 @@ def build(crop: Crop, write: bool = True) -> dict:
     head["note"] = head.apply(county_note, axis=1)
     sites, n_rows = verified_sites()
     tracts = tract_population(st)
+    # D-905: "far from a pantry" only where the pantry list is complete for the county;
+    # otherwise missing pantries would show up as residents with no pantry nearby.
+    complete = set(settings()["new_jersey"].get("pantry_list_complete_counties") or [])
     access = pantry_access(tracts, sites, head.set_index("fips")["fi_rate"])
+    access = access[access["fips"].isin(complete)] if len(access) else access
     if len(access):
         head = head.merge(access, on="fips", how="left")
     report = {
@@ -112,7 +120,8 @@ def build(crop: Crop, write: bool = True) -> dict:
         "median_yield_change_pct_ssp245_mid": float(head["yield_change_pct_avg_hybrid"].median()),
         "top_overlap": head.nlargest(3, "overlap_score")[["county_name", "overlap_score"]].to_dict("records"),
         "food_network_rows": n_rows, "food_network_verified_with_coords": len(sites),
-        "pantry_access_computed": bool(len(access)),
+        "pantry_access_computed": bool(len(access)), "pantry_list_complete_counties": sorted(complete),
+        "food_network_counties": sorted(sites["county_fips"].astype(str).unique().tolist()),
         "tracts": len(tracts), "far_threshold_miles": FAR_MILES,
     }
     if write:
