@@ -374,6 +374,31 @@ def shifted_features(fips: np.ndarray, cube: dict, deltas: pd.DataFrame) -> pd.D
     return out
 
 
+# ---------------------------------------------------------------- factor split for the app toggles
+FACTORS = {"edd": ["edd"], "gdd": ["gdd"], "rain": ["prcp", "prcp2"], "pests_proxy": ["winter_tmin"],
+           "planting": ["plant50_doy"]}
+
+
+def decompose(fut: pd.DataFrame, coef: dict, total_pct: pd.Series, keys: list[str]) -> pd.DataFrame:
+    """Split the median climate effect into one part per factor, so the parts multiply back to it exactly (D-1410).
+
+    Each factor's log effect is the median across climate models. The medians don't
+    quite add up to the median of the total (gap: median 0.2, at most ~2.5 points),
+    so the gap is shared out in proportion to each part's size. With every factor
+    switched on, the app then shows exactly the headline number.
+    """
+    logs = pd.DataFrame({k: sum(coef[c] * fut["d_" + c] for c in cs) for k, cs in FACTORS.items()})
+    med = logs.groupby([fut[k] for k in keys]).median()
+    target = np.log1p(total_pct.reindex(med.index) / 100)
+    gap = target - med.sum(axis=1)
+    size = med.abs()
+    share = size.div(size.sum(axis=1).replace(0, np.nan), axis=0).fillna(1 / len(FACTORS))
+    med = med + share.mul(gap, axis=0)
+    out = 100 * (np.exp(med) - 1)
+    out.columns = [f"part_{k}_pct" for k in out.columns]
+    return out
+
+
 # ---------------------------------------------------------------- main step
 def build(crop: Crop, write: bool = True) -> dict:
     out_dir = crop.processed_dir / "trend"
@@ -432,6 +457,7 @@ def build(crop: Crop, write: bool = True) -> dict:
     summ["climate_effect_pct_low"] = fut.groupby(keys)["climate_effect_pct"].min()
     summ["climate_effect_pct_high"] = fut.groupby(keys)["climate_effect_pct"].max()
     summ["edd_outside_obs"] = fut.groupby(keys)["edd_outside_obs"].mean() > 0.5
+    summ = summ.join(decompose(fut, coef, summ["climate_effect_pct"], keys))
     summ = summ.reset_index()
     mid = {k: (a + b) / 2 for k, (a, b) in pers.items()}
     summ["period_mid_year"] = summ["period"].map(mid)

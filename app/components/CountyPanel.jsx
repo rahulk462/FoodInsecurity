@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { SCENARIOS, getJSON, pct, num, signed } from "@/lib/data";
+import { SCENARIOS, ALL_ON, combine, getJSON, pct, num, signed } from "@/lib/data";
+import FactorToggles from "@/components/FactorToggles";
 
 function TrendChart({ trend }) {
   const rows = SCENARIOS.map((s) => ({ ...s, t: trend.find((x) => x.k === s.key) }));
@@ -55,6 +56,20 @@ function FarmingVsHeat({ t, slope }) {
   );
 }
 
+function FactorResult({ t, on, model }) {
+  if (!t || t.ft === undefined) return null;
+  const p = { ...t, i: t.in ? 1 : 0, j: t.intrial ? 1 : 0 };
+  const r = combine(p, "", on, model);
+  if (!r.inRange || r.value == null) return <p className="small muted">Not projected: {model === "trial" ? "beyond what the field trials covered" : "hotter than any US corn county in 2000–2025"}.</p>;
+  const bu = t.today != null && (on.ft ? t.ft != null : true) ? t.today * (1 + r.value / 100) : null;
+  return (
+    <p className="factor-result">
+      <b className={r.value < 0 ? "neg" : "pos"}>{signed(r.value, 0)}%</b> corn yield vs today{bu != null && <> · about {num(bu)} bushels per acre (today {num(t.today)})</>}
+      <br /><span className="small muted">{on.ft ? "Includes" : "Leaves out"} the technology trend. Switch factors to see what each one does{t.ddeg != null && model === "farm" ? `; this county gets about ${num(t.ddeg)} more degree-days above 29 °C per summer` : ""}.</span>
+    </p>
+  );
+}
+
 function HybridChart({ rows }) {
   if (!rows || !rows.length) return <p className="small muted">No variety projections here: the climate is beyond what the trials covered.</p>;
   const lo = Math.min(...rows.map((r) => r.lo)), hi = Math.max(...rows.map((r) => r.hi));
@@ -77,7 +92,11 @@ function HybridChart({ rows }) {
   );
 }
 
-export default function CountyPanel({ fips, scen, onClose }) {
+export default function CountyPanel({ fips, scen, onClose, on: onProp, setOn: setOnProp, model: modelProp, setModel: setModelProp }) {
+  const [onLocal, setOnLocal] = useState(ALL_ON);
+  const [modelLocal, setModelLocal] = useState("farm");
+  const on = onProp ?? onLocal, setOn = setOnProp ?? setOnLocal;
+  const model = modelProp ?? modelLocal, setModel = setModelProp ?? setModelLocal;
   const [d, setD] = useState(null);
   useEffect(() => { setD(null); getJSON(`/data/county/${fips}.json`).then(setD).catch(() => setD({ error: true })); }, [fips]);
   if (!d) return <aside className="panel">Loading…</aside>;
@@ -95,6 +114,9 @@ export default function CountyPanel({ fips, scen, onClose }) {
         <div className="stat"><b>{pct(d.fi)}</b><span>food insecure ({d.fi_year})</span></div>
         <div className="stat"><b>{pct(d.la)}</b><span>low income and far from a supermarket (USDA 2019)</span></div>
       </div>
+      <h3 style={{ fontSize: 15, marginBottom: 2 }}>What drives the projection ({label})</h3>
+      <FactorResult t={t} on={on} model={model} />
+      {t.ft !== undefined && <FactorToggles on={on} setOn={setOn} model={model} setModel={setModel} values={t} trialValue={t.fo} />}
       {d.note && <p className="small">{d.note}</p>}
       <h3 style={{ fontSize: 15, marginBottom: 2 }}>Better farming vs hotter summers</h3>
       <FarmingVsHeat t={t} slope={d.slope} />

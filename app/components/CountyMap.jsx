@@ -2,8 +2,9 @@
 import { useEffect, useMemo, useState } from "react";
 import DeckGL from "@deck.gl/react";
 import { GeoJsonLayer, ScatterplotLayer } from "@deck.gl/layers";
-import { LAYERS, SCENARIOS, RAMPS, SHARE_LAYERS, colourFor, getJSON, pct, num, signed, OUT_OF_RANGE } from "@/lib/data";
+import { LAYERS, SCENARIOS, RAMPS, SHARE_LAYERS, YIELD_DOMAIN, ALL_ON, colourFor, combine, getJSON, pct, num, signed, OUT_OF_RANGE } from "@/lib/data";
 import CountyPanel from "@/components/CountyPanel";
+import FactorToggles from "@/components/FactorToggles";
 
 const VIEWS = {
   us: { longitude: -96.5, latitude: 38.6, zoom: 3.6, pitch: 40, bearing: -8 },
@@ -14,7 +15,8 @@ function Legend({ layer, region }) {
   const r = RAMPS[layer];
   const stops = [0, 0.25, 0.5, 0.75, 1].map((t) => `rgb(${r(t).join(",")}) ${t * 100}%`).join(",");
   const d = SHARE_LAYERS[layer]?.[1][region];
-  const ends = d ? [`${Math.round(d[0] * 100)}%`, `${Math.round(d[1] * 100)}%+`] : ["0", "100"];
+  const ends = layer === "yield" ? [`−${YIELD_DOMAIN}%`, `+${YIELD_DOMAIN}%`]
+    : d ? [`${Math.round(d[0] * 100)}%`, `${Math.round(d[1] * 100)}%+`] : ["0", "100"];
   return (
     <div className="legend">
       <div><b>Colour:</b> {LAYERS[layer].legend}</div>
@@ -32,11 +34,13 @@ function Legend({ layer, region }) {
 export default function CountyMap({ region = "us", sites = [] }) {
   const [counties, setCounties] = useState(null);
   const [states, setStates] = useState(null);
-  const [layer, setLayer] = useState("hunger");
+  const [layer, setLayer] = useState("yield");
   const [scen, setScen] = useState("m50");
   const [threeD, setThreeD] = useState(true);
   const [hover, setHover] = useState(null);
   const [selected, setSelected] = useState(null);
+  const [on, setOn] = useState(ALL_ON);
+  const [model, setModel] = useState("farm");
 
   useEffect(() => {
     getJSON("/data/counties.geojson").then((gj) => {
@@ -57,11 +61,11 @@ export default function CountyMap({ region = "us", sites = [] }) {
         material: { ambient: 0.8, diffuse: 0.4, shininess: 8, specularColor: [20, 20, 20] },
         getElevation: (f) => (f.properties["r" + scen] ?? 0) * (region === "nj" ? 350 : 700),
         getFillColor: (f) => {
-          const c = colourFor(layer, f.properties, scen, region);
+          const c = colourFor(layer, f.properties, scen, region, on, model);
           return selected === f.properties.id ? [30, 40, 40] : c;
         },
         getLineColor: [255, 255, 255, 120], lineWidthMinPixels: 0.3,
-        updateTriggers: { getFillColor: [layer, scen, selected], getElevation: [scen, region] },
+        updateTriggers: { getFillColor: [layer, scen, selected, on, model], getElevation: [scen, region] },
         onHover: (info) => setHover(info.object ? { x: info.x, y: info.y, p: info.object.properties } : null),
         onClick: (info) => info.object && setSelected(info.object.properties.id),
         transitions: { getElevation: 400 },
@@ -74,7 +78,7 @@ export default function CountyMap({ region = "us", sites = [] }) {
       }));
     }
     return out;
-  }, [counties, states, layer, scen, threeD, selected, region, sites]);
+  }, [counties, states, layer, scen, threeD, selected, region, sites, on, model]);
 
   const narrow = typeof window !== "undefined" && window.innerWidth < 720;
   const base = VIEWS[region];
@@ -96,6 +100,12 @@ export default function CountyMap({ region = "us", sites = [] }) {
           <div className="seg"><button aria-pressed={threeD} onClick={() => setThreeD(!threeD)}>3D</button></div>
         </div>
         <Legend layer={layer} region={region} />
+        {layer === "yield" && (
+          <div className="legend">
+            <div style={{ marginBottom: 4 }}><b>Factors</b> (switch on/off)</div>
+            <FactorToggles on={on} setOn={setOn} model={model} setModel={setModel} />
+          </div>
+        )}
         {!counties && <div className="legend">Loading counties…</div>}
       </div>
       {hover && (
@@ -104,11 +114,13 @@ export default function CountyMap({ region = "us", sites = [] }) {
           Food insecure: {pct(hover.p.fi)}<br />
           Low income, far from a supermarket: {pct(hover.p.la)}<br />
           Crop risk: {hover.p["i" + scen] === 0 ? "not projected" : num(hover.p["r" + scen])}<br />
-          Yield lost to climate: {hover.p["y" + scen] == null ? "–" : signed(hover.p["y" + scen]) + "%"}<br />
+          {layer === "yield" && (() => { const r = combine(hover.p, scen, on, model); return <>Yield vs today (your factors): {r.inRange && r.value != null ? signed(r.value, 0) + "%" : "not projected"}<br /></>; })()}
+          {(() => { const c = combine(hover.p, scen, { ...ALL_ON, ft: false }); return <>Yield lost to climate: {c.inRange ? signed(c.value, 0) + "%" : "–"}<br /></>; })()}
           Corn: {num(hover.p.ac)} acres
         </div>
       )}
-      {selected && <CountyPanel fips={selected} scen={scen} onClose={() => setSelected(null)} />}
+      {selected && <CountyPanel fips={selected} scen={scen} onClose={() => setSelected(null)}
+        on={on} setOn={setOn} model={model} setModel={setModel} />}
     </div>
   );
 }

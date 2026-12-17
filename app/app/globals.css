@@ -48,3 +48,16 @@ td.n { font-variant-numeric: tabular-nums; white-space: nowrap; }
   .legend .bar, .legend .ends { width: 160px; }
   .stats { grid-template-columns: 1fr 1fr 1fr; }
 }
+
+/* factor toggles (D-1410) */
+.factors ul { list-style: none; padding: 0; margin: 6px 0 0; }
+.factors li { margin: 2px 0; }
+.factors li.off { opacity: .55; }
+.factors label { display: flex; align-items: baseline; gap: 6px; cursor: pointer; font-size: 12.5px; }
+.factors label span { flex: 1; }
+.factors small { color: var(--muted); }
+.factors b { font-variant-numeric: tabular-nums; min-width: 52px; text-align: right; }
+.factors .seg button { font-size: 12px; }
+.neg { color: #b4491f; } .pos { color: #3c7a4a; }
+.factor-result { margin: 4px 0 6px; font-size: 14px; }
+.factor-result > b { font-size: 22px; margin-right: 4px; }
