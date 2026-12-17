@@ -42,6 +42,11 @@ def _round_coords(geom, nd=COORD_DECIMALS):
     return set_precision(geom, 10 ** -nd)
 
 
+# Short property codes for the factor toggles in the app (D-1410).
+FACTOR_CODES = {"fe": "part_edd_pct", "fg": "part_gdd_pct", "fr": "part_rain_pct", "fp": "part_pests_proxy_pct",
+                "fl": "part_planting_pct", "ft": "tech_gain_pct", "fo": "trial_yield_change_pct"}
+
+
 def counties_geojson(ov: pd.DataFrame, nj_fips: set) -> dict:
     g = gpd.read_file(PROCESSED_DIR / "counties.gpkg")
     g = g[~g["state_fips"].isin(NON_CONUS)].to_crs(5070)
@@ -59,8 +64,16 @@ def counties_geojson(ov: pd.DataFrame, nj_fips: set) -> dict:
             k = SCEN[r["scenario"]] + PER[r["period"]]
             p[f"r{k}"] = _r(r["crop_risk_score"], 1)      # crop risk 0-100
             p[f"o{k}"] = _r(r["overlap_score"], 1)        # overlap 0-100
-            p[f"y{k}"] = _r(r["climate_yield_change_pct"], 1)
+            # climate yield change ("y") is not stored: the app multiplies the factor parts (D-1410)
             p[f"i{k}"] = int(bool(r["in_data_range"]))
+            # factor toggles (D-1410): % effect of each factor; they multiply to the headline
+            # (zeros and missing values are left out to keep the file small; the app reads them as 0)
+            for code, col in FACTOR_CODES.items():
+                v = _r(r[col], 1)
+                if v:
+                    p[f"{code}{k}"] = v
+            if bool(r["in_trial_range"]) != bool(r["in_data_range"]):
+                p[f"j{k}"] = int(bool(r["in_trial_range"]))  # only when it differs from i
         props[f] = p
     feats = []
     for _, row in g.iterrows():
@@ -106,7 +119,9 @@ def county_details(ov, hy, nj_notes) -> dict[str, dict]:
                                "today": _r(r["trend_yield_today_bu"], 0), "tech": _r(r["tech_trend_yield_bu"], 0),
                                "proj": _r(r["projected_yield_bu"], 0), "plo": _r(r["projected_yield_low_bu"], 0),
                                "phi": _r(r["projected_yield_high_bu"], 0), "net": _r(r["projected_change_vs_today_pct"], 1),
-                               "dhot": _r(r["d_hot_days35"], 1), "ytrial": _r(r["trial_yield_change_pct"], 1)})
+                               "dhot": _r(r["d_hot_days35"], 1), "ytrial": _r(r["trial_yield_change_pct"], 1),
+                               "intrial": bool(r["in_trial_range"]), "ddeg": _r(r["d_edd"], 0),
+                               **{code: _r(r[col], 1) for code, col in FACTOR_CODES.items()}})
             g = hy_by.get((f, r["scenario"], r["period"]))
             if g is not None:
                 d["hybrids"][k] = [{"h": x.hybrid, "g": x.group[0], "m": _r(x.yield_median), "lo": _r(x.yield_p10),

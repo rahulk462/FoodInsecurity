@@ -243,7 +243,8 @@ def project(crop: Crop, write: bool = True) -> dict:
 
 TREND_COLS = ["climate_yield_change_pct", "climate_yield_change_pct_low", "climate_yield_change_pct_high",
               "effect_heat_pct", "effect_rain_pct", "effect_pests_proxy_pct", "effect_planting_pct",
-              "d_edd", "d_gdd", "d_prcp", "d_winter_tmin", "d_plant50_doy", "d_hot_days35"]
+              "d_edd", "d_gdd", "d_prcp", "d_winter_tmin", "d_plant50_doy", "d_hot_days35",
+              "part_edd_pct", "part_gdd_pct", "part_rain_pct", "part_pests_proxy_pct", "part_planting_pct"]
 
 
 def add_farm_model(crop: Crop, summ: pd.DataFrame) -> pd.DataFrame:

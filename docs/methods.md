@@ -1118,6 +1118,25 @@ show (e.g. Burke & Emerick 2016 find little long-run adaptation, but it can't
 be ruled out); one national heat coefficient is used for every county;
 CO₂ fertilisation is not modelled; the trend is assumed to continue linearly.
 
+**D-1410 (2026-12-17) — Factor switches in the app.**
+Rahul asked why the losses rose and said the site didn't show the factors
+easily, so the app now has on/off switches. `trend.decompose()` stores each
+factor's effect (`part_edd_pct`, `part_gdd_pct`, `part_rain_pct`,
+`part_pests_proxy_pct`, `part_planting_pct`) as the median across climate
+models of its log effect. Those medians don't quite add up to the median total
+(median gap 0.2 points, at most about 2.5), so the gap is shared out in
+proportion to each part's size. The parts then multiply back exactly to
+`climate_yield_change_pct`. The export adds codes `fe fg fr fl fp` (parts),
+`ft` (technology gain vs 2025) and `fo` (old trial-model change), plus `j`
+(trial range flag), per scenario. The app multiplies (1 + part) over the factors
+that are switched on. The map's new default layer, "Yield change", colours
+counties −40% to +40% vs today. Counties with no trend line are left grey while
+the trend is on. Soils appear as a disabled switch (no clear effect, D-1405).
+Why the losses rose (Salem, SSP2-4.5 mid-century): about +36 degree-days above
+29 °C give −18%, the longer warm season gives +4%, and rain, pests and planting
+together are under 1%, for a net −15%. The trial index's −6% came from monthly
+averages blended with a dryness term that barely moves.
+
 ## Open questions
 
 - **Q-1:** Map the Meal Gap terms of use: can the county file be committed, or
