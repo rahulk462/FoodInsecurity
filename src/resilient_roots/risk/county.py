@@ -12,7 +12,12 @@ turned into the same portable stress features and stress index as the trials
    lines (Phase 6), as the median and 10th-90th percentile over model-years.
 4. Crop-risk score: projected yield change of the average hybrid times how
    much corn the county grows (NASS) (D-705).
-See docs/methods.md D-701..D-707.
+5. Since Phase 14 the headline yield change comes from the farm-yield model
+   (``risk/trend.py``: technology trend + first-difference weather model on NASS
+   yields), and each county gets a projected yield = trend line x (1 + climate
+   effect). The trial-based numbers above are kept as ``trial_*`` columns
+   (D-1406, D-1408).
+See docs/methods.md D-701..D-707, D-1401..D-1409.
 """
 from __future__ import annotations
 
@@ -163,15 +168,16 @@ def project(crop: Crop, write: bool = True) -> dict:
     base = summ[summ["period"] == "baseline"].set_index(["fips", "scenario"])["stress_index"]
     summ["delta_stress"] = summ["stress_index"] - base.reindex(
         pd.MultiIndex.from_frame(summ[["fips", "scenario"]])).to_numpy()
-    summ["yield_change_pct_avg_hybrid"] = 100 * common * summ["delta_stress"] / grand
+    summ["trial_yield_change_pct"] = 100 * common * summ["delta_stress"] / grand
     # delta per model, for an interval on the change
     pm_base = per_model[per_model["period"] == "baseline"].set_index(["fips", "scenario", "model"])["stress_index"]
     per_model["delta"] = per_model["stress_index"] - pm_base.reindex(
         pd.MultiIndex.from_frame(per_model[["fips", "scenario", "model"]])).to_numpy()
     dq = per_model.groupby(keys)["delta"].agg(["min", "max"])
     summ = summ.merge(dq.rename(columns={"min": "delta_model_min", "max": "delta_model_max"}).reset_index(), on=keys)
-    summ["yield_change_pct_low"] = 100 * common * summ["delta_model_max"] / grand
-    summ["yield_change_pct_high"] = 100 * common * summ["delta_model_min"] / grand
+    summ["trial_yield_change_pct_low"] = 100 * common * summ["delta_model_max"] / grand
+    summ["trial_yield_change_pct_high"] = 100 * common * summ["delta_model_min"] / grand
+    summ = add_farm_model(crop, summ)
 
     # ---- hybrid yields (only inside the trial range)
     panel = hybrid_panel(crop)
@@ -192,15 +198,18 @@ def project(crop: Crop, write: bool = True) -> dict:
     risk = summ.merge(counties, on="fips", how="left").merge(corn, on="fips", how="left")
     risk["acres"] = risk["acres"].fillna(0)
     risk["corn_share_of_land"] = risk["acres"] * 4046.86 / risk["land_area_m2"]
-    loss = (-risk["yield_change_pct_avg_hybrid"]).clip(lower=0)
-    risk["bushels_at_risk"] = risk["acres"] * risk["yield_bu"].fillna(0) * loss / 100
-    risk.loc[~risk["in_trial_range"], "bushels_at_risk"] = np.nan
+    risk = add_trend(crop, risk)
+    # D-1408: bushels lost to climate, measured against the yield the technology
+    # trend would give in that period (not today's yield).
+    loss = (-risk["climate_yield_change_pct"]).clip(lower=0)
+    risk["bushels_at_risk"] = risk["acres"] * risk["tech_trend_yield_bu"].fillna(0) * loss / 100
+    risk.loc[~risk["in_data_range"], "bushels_at_risk"] = np.nan
     risk["crop_risk_score"] = np.nan
     for (sc, pe), g in risk[risk["period"] != "baseline"].groupby(["scenario", "period"]):
         v = g["bushels_at_risk"]
         has = v.notna() & (g["acres"] > 0)
         risk.loc[g.index[has], "crop_risk_score"] = (v[has].rank(pct=True) * 100).round(1)
-        risk.loc[g.index[g["acres"].eq(0) & g["in_trial_range"]], "crop_risk_score"] = 0.0
+        risk.loc[g.index[g["acres"].eq(0) & g["in_data_range"]], "crop_risk_score"] = 0.0
     hl = risk[(risk["scenario"] == HEADLINE[0]) & (risk["period"] == HEADLINE[1])]
     report = {
         "models_used": used, "models_skipped_no_precip": skipped,
@@ -210,7 +219,11 @@ def project(crop: Crop, write: bool = True) -> dict:
                               .rename(lambda x: "/".join(x) if isinstance(x, tuple) else x).to_dict(),
         "headline": "/".join(HEADLINE),
         "headline_median_delta_stress": float(hl["delta_stress"].median()),
-        "headline_median_yield_change_pct": float(hl["yield_change_pct_avg_hybrid"].median()),
+        "headline_median_trial_yield_change_pct": float(hl["trial_yield_change_pct"].median()),
+        "headline_median_climate_yield_change_pct": float(hl["climate_yield_change_pct"].median()),
+        "headline_production_weighted": production_weighted(hl),
+        "in_data_range_share": {"/".join(k): v for k, v in
+                                risk.groupby(["scenario", "period"])["in_data_range"].mean().round(3).items()},
         "headline_counties_with_corn": int((hl["acres"] > 0).sum()),
         "headline_counties_scored": int(hl["crop_risk_score"].notna().sum()),
         "hybrids_projected": panel[["hybrid", "group", "resilience_score", "n_envs"]].to_dict("records"),
@@ -228,6 +241,79 @@ def project(crop: Crop, write: bool = True) -> dict:
     return {"report": report, "risk": risk, "hybrid_yield": hy}
 
 
+TREND_COLS = ["climate_yield_change_pct", "climate_yield_change_pct_low", "climate_yield_change_pct_high",
+              "effect_heat_pct", "effect_rain_pct", "effect_pests_proxy_pct", "effect_planting_pct",
+              "d_edd", "d_gdd", "d_prcp", "d_winter_tmin", "d_plant50_doy", "d_hot_days35"]
+
+
+def add_farm_model(crop: Crop, summ: pd.DataFrame) -> pd.DataFrame:
+    """Join the farm-yield climate effect (Phase 14) to each county x scenario x period."""
+    f = crop.processed_dir / "trend" / "county_climate_effect.parquet"
+    if not f.exists():
+        raise FileNotFoundError(f"{f} missing; run rr-run --crop {crop.key} --step trend first")
+    eff = pd.read_parquet(f)
+    eff = eff.rename(columns={"climate_effect_pct": "climate_yield_change_pct",
+                              "climate_effect_pct_low": "climate_yield_change_pct_low",
+                              "climate_effect_pct_high": "climate_yield_change_pct_high"})
+    out = summ.merge(eff[["fips", "scenario", "period", "edd_outside_obs"] + TREND_COLS],
+                     on=["fips", "scenario", "period"], how="left")
+    base = out["period"] == "baseline"
+    out.loc[base, TREND_COLS] = 0.0
+    out.loc[base, "edd_outside_obs"] = False
+    # D-1407: projected only where the county has observed weather and the heat stays
+    # inside what US corn counties actually experienced in 2000-2025.
+    out["in_data_range"] = out["climate_yield_change_pct"].notna() & ~out["edd_outside_obs"].fillna(True).astype(bool)
+    return out.drop(columns="edd_outside_obs")
+
+
+def add_trend(crop: Crop, risk: pd.DataFrame) -> pd.DataFrame:
+    """Technology trend line per county and the projected yield = trend x (1 + climate effect) (D-1403, D-1406).
+
+    Counties without their own line (too few survey years) use their state's
+    slope through their recent yield (D-706 footprint); states without any line
+    use the national slope.
+    """
+    lines = pd.read_parquet(crop.processed_dir / "trend" / "county_trend.parquet")
+    rep = json.loads((crop.processed_dir / "trend" / "trend_report.json").read_text())
+    nat = rep["national_trend"]["slope_bu_per_year"]
+    state_slope = lines.groupby("state_fips")["state_slope"].first()
+    own = lines.set_index("fips")
+    r = risk.copy()
+    r["trend_yield_today_bu"] = r["fips"].map(own["trend_2025"])
+    r["trend_slope_bu_per_year"] = r["fips"].map(own["trend_slope"])
+    r["trend_slope_se"] = r["fips"].map(own["trend_slope_se"])
+    r["trend_source"] = np.where(r["trend_yield_today_bu"].notna(), "county line", None)
+    fill = r["trend_yield_today_bu"].isna() & r["yield_bu"].notna() & (r["acres"] > 0)
+    r.loc[fill, "trend_yield_today_bu"] = r.loc[fill, "yield_bu"]
+    st = r.loc[fill, "state_fips"].map(state_slope)
+    r.loc[fill, "trend_slope_bu_per_year"] = st.fillna(nat)
+    r.loc[fill, "trend_source"] = np.where(st.notna(), "state slope through recent yield",
+                                           "national slope through recent yield")
+    mid = {k: (a + b) / 2 for k, (a, b) in periods().items()}
+    from resilient_roots.risk.trend import REF_YEAR
+    years_ahead = r["period"].map(mid).where(r["period"] != "baseline", REF_YEAR) - REF_YEAR
+    r["tech_trend_yield_bu"] = r["trend_yield_today_bu"] + r["trend_slope_bu_per_year"] * years_ahead
+    r["tech_gain_pct"] = 100 * (r["tech_trend_yield_bu"] / r["trend_yield_today_bu"] - 1)
+    for sfx in ("", "_low", "_high"):
+        r[f"projected_yield{sfx}_bu"] = r["tech_trend_yield_bu"] * (1 + r[f"climate_yield_change_pct{sfx}"] / 100)
+    r["projected_change_vs_today_pct"] = 100 * (r["projected_yield_bu"] / r["trend_yield_today_bu"] - 1)
+    r.loc[~r["in_data_range"], ["projected_yield_bu", "projected_yield_low_bu", "projected_yield_high_bu",
+                                "projected_change_vs_today_pct"]] = np.nan
+    return r
+
+
+def production_weighted(hl: pd.DataFrame) -> dict:
+    """Corn-production-weighted averages for the headline scenario (counties with corn, in range)."""
+    g = hl[(hl["acres"] > 0) & hl["in_data_range"] & hl["trend_yield_today_bu"].notna()]
+    w = g["acres"] * g["trend_yield_today_bu"]
+    gt = hl[(hl["acres"] > 0) & hl["in_trial_range"]]
+    wt = gt["acres"] * gt["yield_bu"].fillna(0)
+    return {"climate_yield_change_pct": float(np.average(g["climate_yield_change_pct"], weights=w)),
+            "tech_gain_pct": float(np.average(g["tech_gain_pct"], weights=w)),
+            "projected_change_vs_today_pct": float(np.average(g["projected_change_vs_today_pct"], weights=w)),
+            "trial_yield_change_pct": float(np.average(gt["trial_yield_change_pct"], weights=wt))}
+
+
 def plot_risk(risk: pd.DataFrame, path) -> None:
     import matplotlib
     matplotlib.use("Agg")
@@ -235,14 +321,14 @@ def plot_risk(risk: pd.DataFrame, path) -> None:
     g = gpd.read_file(PROCESSED_DIR / "counties.gpkg")
     hl = risk[(risk["scenario"] == HEADLINE[0]) & (risk["period"] == HEADLINE[1])]
     g = g[~g["state_fips"].isin(["02", "15", "60", "66", "69", "72", "78"])]  # CONUS only (LOCA2 domain)
-    g = g.merge(hl[["fips", "crop_risk_score", "in_trial_range"]], on="fips", how="left").to_crs(5070)
+    g = g.merge(hl[["fips", "crop_risk_score", "in_data_range"]], on="fips", how="left").to_crs(5070)
     fig, ax = plt.subplots(figsize=(10, 6), dpi=150)
-    g[g["in_trial_range"] == False].plot(ax=ax, color="#d9d9d9", hatch="///", edgecolor="none")  # noqa: E712
+    g[g["in_data_range"] == False].plot(ax=ax, color="#d9d9d9", hatch="///", edgecolor="none")  # noqa: E712
     g[g["crop_risk_score"].notna()].plot(ax=ax, column="crop_risk_score", cmap="OrRd", legend=True,
                                          legend_kwds={"shrink": 0.6, "label": "crop-risk score (0-100)"})
     g.boundary.plot(ax=ax, lw=0.05, color="#999")
     ax.set_title("Corn crop risk by county, SSP2-4.5 mid-century (2036-2065)\n"
-                 "grey hatched = climate outside what the trials covered (not projected)")
+                 "grey hatched = heat beyond what US corn counties saw in 2000-2025 (not projected)")
     ax.set_axis_off()
     fig.tight_layout()
     fig.savefig(path)

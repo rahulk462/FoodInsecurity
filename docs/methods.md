@@ -554,7 +554,8 @@ northern Plains (South Dakota, North Dakota, Nebraska, western Iowa), where
 large corn acreage meets the largest stress increase. Caveats: all counties
 are scored as rain-fed (D-405), so irrigated Nebraska/Kansas acreage is
 over-exposed; management, CO₂ fertilisation and adaptation (planting dates,
-new hybrids) are not modelled.
+new hybrids) are not modelled. *Superseded for the headline by Phase 14
+(D-1408): technology trend + farm-yield weather model.*
 
 ## Phase 8: Food insecurity overlay
 
@@ -948,6 +949,174 @@ fastest-warming corn areas), not evidence that, within a state, the most
 exposed counties have worse access. Food insecurity itself is not
 consistently related to projected loss (Spearman −0.16 to 0.20 by scenario).
 Not presented as a finding.
+
+## Phase 14 (extra): Technology trend and farm-yield weather model
+
+Asked for on 2026-12-17: climate is not the only thing that moves yields. Seed,
+equipment and methods improve every year, so projections should be "trend +
+climate". Rahul asked for a line of best fit for the technology gain, first
+differencing (year-to-year yield changes against year-to-year weather changes,
+so weather and the trend don't get mixed up), and daily maximum temperature,
+planting dates, pests and soils as factors.
+
+Run: `rr-fetch --source nclimgrid`, `rr-fetch --source nass-progress --crop corn`
+(once), then `rr-run --crop corn --step trend` (≈ 3.5 min; `src/resilient_roots/risk/trend.py`)
+before `--step risk`. Outputs in `data/processed/corn/trend/`:
+`county_year_weather.parquet`, `county_trend.parquet`, `county_climate_effect.parquet`
+(and `_by_model`), `trend_report.json`, `national_trend.png` (copy in
+`docs/figures/phase14_national_trend.png`).
+
+**D-1401 (2026-12-17) — Observed county weather: NOAA nClimGrid-Daily.**
+A yield-vs-weather model needs the weather each county actually had in each
+year. LOCA2 runs don't line up with real years. NOAA's nClimGrid-Daily (5 km
+gridded station data) is published already averaged to counties (EpiNOAA
+v1.0.0, one parquet per month, AWS open-data bucket `noaa-nclimgrid-daily-pds`,
+no key). We pulled 1999-12 to 2025-12: 30.6 M county-days, 3,107 counties
+(`src/resilient_roots/data/nclimgrid.py`). Season = 1 Apr–30 Sep (leap days
+dropped). Features per county-year:
+* `gdd`: degree-days 10–29 °C; `edd`: degree-days above 29 °C ("extreme heat").
+  Both come from daily max and min temperature by the single-sine method.
+  The 29 °C threshold follows Schlenker & Roberts (2009, PNAS) for corn. This is how daily
+  maximum temperature enters: a day at 35 °C max adds far more than one at 30 °C.
+* `prcp`, `prcp2`: season rain (mm) and its square (too little and too much both hurt).
+* `winter_tmin`: Dec–Feb mean daily minimum, the pest proxy (D-1405).
+* `plant50_doy`: the state's median planting date (D-1404).
+* `hot_days35`: days with max ≥ 35 °C (reported only).
+
+**D-1402 (2026-12-17) — First-difference model (the weather effects).**
+Δ log yieldₜ = g + Σ βₖ Δ featureₖ,ₜ for consecutive NASS *survey* years in
+each county (2000–2025). Weights are harvested acres (geometric mean of the two
+years). SEs are clustered by year, because one year's weather hits many counties.
+Differencing drops everything fixed about a county (soil, irrigation share,
+typical management), and a steady technology gain becomes the constant g. So
+the β's can't absorb the trend. 29,268 county-year changes, 1,894 counties, R² 0.32.
+Effects per unit (% yield, SE):
+
+| factor | FD (used) | FD without planting date | levels: county effects + state trends |
+|---|---|---|---|
+| extreme heat, per degree-day > 29 °C | **−0.55 (0.10)** | −0.49 (0.08) | −0.54 (0.13) |
+| growing degree-day 10–29 °C | +0.019 (0.011) | +0.015 (0.007) | +0.025 (0.017) |
+| rain, per mm (linear; squared term −0.046 per 1000 mm²) | +0.053 (0.026) | +0.054 (0.021) | +0.047 (0.031) |
+| winter min temp, per °C (pest proxy) | −0.29 (0.30) | −0.34 (0.30) | −0.12 (0.31) |
+| planting date, per day later | −0.01 (0.15) | – | −0.09 (0.15) |
+
+The heat effect matches Schlenker & Roberts (about −0.6% per degree-day) and is
+stable over time: −0.56 (2001–2012) vs −0.53 (2013–2025). The levels model
+gives the same answer, so differencing isn't changing the story; it just
+makes the trend separation explicit. The constant g = +1.3%/yr (SE 0.9) is
+the average yearly technology gain in log terms. The bushel trend line
+(D-1403) is the one used.
+
+**D-1403 (2026-12-17) — Technology trend: line of best fit per county.**
+Each yield is first put back to the county's average weather:
+y × exp(−β·(W − county mean W)). Missing features count as average. Then a
+straight line, yield = a + b × (year − 2025), is fitted per county with ≥ 10
+survey years. NASS survey years plus Census of Agriculture years the survey lacks
+are used (NJ: survey to 2016, census 2017 and 2022). Slopes are shrunk toward the acre-weighted state slope
+with weight τ²/(τ² + se²), τ² by method of moments within the state.
+New Jersey's spread is all noise, so NJ counties take the state slope of 1.67 bu/acre/yr.
+Counties without a line use their state's slope through their recent yield (D-706).
+1,866 counties have lines; the median slope is +2.2 bu/acre/yr.
+Nationally (acre-weighted) the weather-adjusted line climbs **+1.93 bu/acre per
+year** (SE 0.14; raw yields +1.96, SE 0.26). That's in line with USDA's long-run
+corn trend, and removing weather halves the SE. 2025 trend value: 184 bu/acre.
+The trend is linear in bushels, a conservative choice compared with a constant-%
+(exponential) trend. It is extrapolated: to 2050 (25 years) and 2085 (60
+years). The late-century numbers depend on this heavily.
+
+**D-1404 (2026-12-17) — Planting dates.**
+NASS Crop Progress weekly "% planted", by state, 2000–2025 (45 states; NJ from
+2014). The date half the crop is planted is found by linear interpolation
+(`nass.fetch_progress`, `data/processed/corn/planting_dates.parquet`). With state effects and a
+linear trend, a 1 °C warmer April–May (corn-acre-weighted county max temp)
+moves planting **2.7 days earlier** (SE 0.4). The trend itself is +0.3
+days/yr later. In the projection, Δplanting = −2.65 × Δspring max temp. Planting
+date barely matters for yield in the FD model, though (−0.01%/day, SE 0.15).
+Wet springs delay planting *and* cut yields, which confounds it. So the
+planting effect is about +0.1% at mid-century. In the G2F trials, same-site
+earlier planting gives −0.013 Mg/ha per day later (SE 0.017; 214 envs), also
+not clear.
+
+**D-1405 (2026-12-17) — Pests and soils.**
+*Pests:* no national county pest-damage data exists for 2000–2025, so warmer
+winters stand in for pest pressure (better overwintering of insects and
+pathogens). The FD coefficient is −0.29%/°C, not statistically different from
+0. It adds about −0.6% at mid-century and −1% to −1.7% late century. More GDD
+(extra pest generations) is already inside the heat terms. This proxy is weak.
+Literature estimates are larger (Deutsch et al. 2018, *Science*: insect losses to
+maize rise about 10–25% per °C of warming). They aren't added because they
+can't be checked against this data.
+*Soils:* county soil is fixed over time, so first differencing removes its
+level effect; the county trend intercepts absorb it. SSURGO county soils
+aren't reachable from the cloud environment. In 138 non-irrigated G2F
+environments with a soil test (32 sites), environment yield ~ year + stress ×
+(organic matter, % sand) (z-scored, SEs clustered by site): stress −0.67
+Mg/ha per unit (SE 0.25), organic matter +0.65 per SD (0.26), stress ×
+organic matter +0.22 (0.43), stress × sand −0.18 (0.36). The signs fit the
+idea that organic matter buffers stress and sand worsens it, but neither
+interaction is significant, so soils don't change the projection.
+
+**D-1406 (2026-12-17) — Projection: delta method on daily weather.**
+For each LOCA2 model (six; CanESM5 skipped as in D-702), scenario and period,
+the change in monthly mean max/min temperature (°C) and the ratio of monthly
+rain (clipped 0.5–2) are taken relative to 2000–2025 (historical + scenario
+2015–2025). The reference years are the same as the observed weather. These
+changes are added to each county's *observed daily* 2000–2025 weather, and the
+features recomputed. This keeps real day-to-day swings, so extra hot days
+come from real heat waves rather than a fitted distribution. Climate effect
+= exp(Σ βₖ Δ mean featureₖ) − 1, split into heat, rain, pests-proxy and
+planting parts. Median across models, with min and max as the range. Then,
+per county:
+tech-trend yield(period mid-year) = a + b × (mid-year − 2025);
+projected yield = tech-trend yield × (1 + climate effect).
+New `county_risk.parquet` columns: `climate_yield_change_pct` (+ `_low/_high`),
+`effect_*_pct`, `trend_yield_today_bu`, `trend_slope_bu_per_year`,
+`trend_source`, `tech_trend_yield_bu`, `tech_gain_pct`, `projected_yield_bu`
+(+ `_low/_high`), `projected_change_vs_today_pct`. The Phase 7 trial-based
+numbers are kept as `trial_yield_change_pct` (+ `_low/_high`).
+
+**D-1407 (2026-12-17) — Range check.**
+A county-period is projected only if its future mean extreme heat stays at or
+below the 99th percentile of county-years in the panel (275 degree-days above 29 °C). In range:
+94% of counties at SSP2-4.5 mid-century, 88% late; 91% / 67% under SSP5-8.5.
+The hybrid projections keep the trial range check (D-703).
+
+**D-1408 (2026-12-17) — Headline switched to the farm-yield model.**
+The app, reports, NJ notes, overlay and crop-risk score now use
+`climate_yield_change_pct`. It is estimated from 26 years of real county yields, which
+already include irrigation and farmer behaviour, and it carries the
+requested factors. Bushels at risk = acres × *tech-trend* yield in that
+period × climate loss. So the risk is measured against what farms would
+otherwise grow then, not today's yield. The hybrid comparisons and the
+Phase 13 trade-off analysis still use the trial model.
+
+**D-1409 (2026-12-17) — Result.**
+Corn-production-weighted, counties with corn and in range:
+
+| | climate effect | of which heat | pests proxy | planting | tech gain vs 2025 | net vs 2025 |
+|---|---|---|---|---|---|---|
+| SSP2-4.5, 2036–2065 | −13.4% | −12.7% | −0.6% | +0.1% | +28.6% | **+11.5%** |
+| SSP2-4.5, 2070–2099 | −24.4% | −23.5% | −1.0% | +0.1% | +66.5% | +26.8% |
+| SSP5-8.5, 2036–2065 | −20.2% | −19.5% | −0.7% | +0.1% | +28.6% | +2.8% |
+| SSP5-8.5, 2070–2099 | −55.5% | −54.7% | −1.7% | +0.1% | +70.8% | −24.0% |
+
+Rain changes add about −0.1%. The farm-yield climate loss is about twice the
+trial-based one (−13.4% vs −6.3% at SSP2-4.5 mid-century). Two reasons: degree-days
+above 29 °C respond sharply to warming, and the trial index averaged heat with
+weaker drought terms. The Phase 13 side check had suggested the trial slope
+overstated losses; the farm data says the opposite for heat. So the climate
+loss is larger, but technology growth more than offsets it under moderate
+emissions; under high emissions, late century, it doesn't.
+**Salem County, NJ** (SSP2-4.5 mid-century): the climate loss is now −15% (models
+−11% to −22%), up from −5.7% with the trial model. Trend yield 160 bu/acre in 2025 (state
+slope +1.67/yr) → 203 with technology alone → **172 bu/acre** with climate
+(models 158–181), **+7% vs today**. Highest crop-risk scores moved from the
+western Corn Belt / Dakotas (D-707) to central Illinois and eastern Nebraska. That's
+where the largest corn production meets the largest rise in extreme heat.
+Caveats: farmers may adapt to lasting heat beyond what year-to-year swings
+show (e.g. Burke & Emerick 2016 find little long-run adaptation, but it can't
+be ruled out); one national heat coefficient is used for every county;
+CO₂ fertilisation is not modelled; the trend is assumed to continue linearly.
 
 ## Open questions
 

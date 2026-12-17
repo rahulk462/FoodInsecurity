@@ -75,10 +75,18 @@ def county_note(r: pd.Series) -> str:
                  f" ({r['corn_share_of_land']:.1%} of the land).")
     else:
         s.append("Almost no grain corn is grown here, so crop risk is low by definition.")
-    s.append(f"By mid-century (moderate emissions), heat and dry spells around corn flowering rise by "
-             f"{r['delta_stress']:.2f} on our stress scale, which would cut an average hybrid's yield by about "
-             f"{-r['yield_change_pct_avg_hybrid']:.0f}% (climate models range {-r['yield_change_pct_high']:.0f}"
-             f"–{-r['yield_change_pct_low']:.0f}%).")
+    if r["in_data_range"] and r["acres"] > 0 and pd.notna(r.get("projected_yield_bu")):
+        s.append(f"By mid-century (moderate emissions), hotter summers alone would cut corn yields by about "
+                 f"{-r['climate_yield_change_pct']:.0f}% (climate models range {-r['climate_yield_change_pct_high']:.0f}"
+                 f"–{-r['climate_yield_change_pct_low']:.0f}%).")
+        s.append(f"Better seed and farming have been adding about {r['trend_slope_bu_per_year']:.1f} bushels per acre "
+                 f"a year; if that continues, a typical year would yield about {r['projected_yield_bu']:.0f} bushels "
+                 f"per acre after the heat loss, {'up' if r['projected_change_vs_today_pct'] >= 0 else 'down'} "
+                 f"{abs(r['projected_change_vs_today_pct']):.0f}% from about {r['trend_yield_today_bu']:.0f} today.")
+    elif r["in_data_range"]:
+        s.append(f"By mid-century (moderate emissions), hotter summers would cut corn yields by about "
+                 f"{-r['climate_yield_change_pct']:.0f}% (climate models range {-r['climate_yield_change_pct_high']:.0f}"
+                 f"–{-r['climate_yield_change_pct_low']:.0f}%).")
     s.append(f"About {r['fi_rate']:.0%} of residents were food insecure in {int(r['data_year'])}"
              f" ({'above' if r['fi_rate'] > r['nj_fi_median'] else 'at or below'} the NJ county median of "
              f"{r['nj_fi_median']:.0%}).")
@@ -86,8 +94,8 @@ def county_note(r: pd.Series) -> str:
     if la is not None and pd.notna(la):
         s.append(f"About {la:.0%} of residents have low incomes and live more than a mile (10 miles in rural areas)"
                  " from a supermarket or large grocery store (USDA, 2019).")
-    if not r["in_trial_range"]:
-        s.append("Its projected climate is outside what the field trials covered, so no yield numbers are given.")
+    if not r["in_data_range"]:
+        s.append("Its projected summer heat is beyond what US corn counties saw in 2000–2025, so no yield numbers are given.")
     return " ".join(s)
 
 
@@ -117,7 +125,7 @@ def build(crop: Crop, write: bool = True) -> dict:
         "nj_counties": int(head["fips"].nunique()),
         "corn_acres_total": float(head["acres"].sum()),
         "counties_with_corn": int((head["acres"] > 0).sum()),
-        "median_yield_change_pct_ssp245_mid": float(head["yield_change_pct_avg_hybrid"].median()),
+        "median_yield_change_pct_ssp245_mid": float(head["climate_yield_change_pct"].median()),
         "top_overlap": head.nlargest(3, "overlap_score")[["county_name", "overlap_score"]].to_dict("records"),
         "food_network_rows": n_rows, "food_network_verified_with_coords": len(sites),
         "pantry_access_computed": bool(len(access)), "pantry_list_complete_counties": sorted(complete),
@@ -142,7 +150,7 @@ def plot_nj(head: pd.DataFrame, sites: pd.DataFrame, path) -> None:
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     g = gpd.read_file(PROCESSED_DIR / "counties.gpkg")
-    g = g[g["state_fips"] == "34"].merge(head[["fips", "fi_rate", "acres", "yield_change_pct_avg_hybrid"]], on="fips")
+    g = g[g["state_fips"] == "34"].merge(head[["fips", "fi_rate", "acres", "climate_yield_change_pct"]], on="fips")
     g = g.to_crs(3424)  # NJ State Plane
     fig, axes = plt.subplots(1, 2, figsize=(10, 7), dpi=150)
     g.plot(ax=axes[0], column="fi_rate", cmap="Blues", legend=True, edgecolor="#555", lw=0.4,
@@ -155,7 +163,7 @@ def plot_nj(head: pd.DataFrame, sites: pd.DataFrame, path) -> None:
         axes[0].scatter(sp.x, sp.y, marker="^", s=14, color="#c0392b", label="food bank / pantry (verified)")
     axes[0].legend(loc="lower right", fontsize=6, frameon=False)
     axes[0].set_title("Food insecurity, corn and food sites", fontsize=9)
-    g.plot(ax=axes[1], column="yield_change_pct_avg_hybrid", cmap="OrRd_r", legend=True, edgecolor="#555", lw=0.4,
+    g.plot(ax=axes[1], column="climate_yield_change_pct", cmap="OrRd_r", legend=True, edgecolor="#555", lw=0.4,
            legend_kwds={"shrink": 0.5, "label": "corn yield change, average hybrid (%)"})
     axes[1].set_title("Projected corn yield change, SSP2-4.5 mid-century", fontsize=9)
     for ax in axes:

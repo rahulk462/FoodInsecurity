@@ -155,3 +155,60 @@ def wide(long: pd.DataFrame, program: str | None = None) -> pd.DataFrame:
     derived = out["production"] / out["area_harvested"]
     out["yield"] = out["yield"].fillna(derived.where(out["program"] == "CENSUS"))
     return out.replace({np.inf: np.nan})
+
+
+# ---------------------------------------------------------------- planting progress (D-1404)
+PROGRESS_DESC = {"corn": "CORN - PROGRESS, MEASURED IN PCT PLANTED"}
+
+
+def fetch_progress(crop: Crop, overwrite: bool = False) -> Path:
+    """Weekly state 'percent planted' from NASS Crop Progress, then the median planting date.
+
+    Writes the raw weekly rows to data/raw/<crop>/nass/ and one row per state-year
+    with ``plant50_doy`` (day of year when half the crop was planted) to
+    data/processed/<crop>/planting_dates.parquet.
+    """
+    cfg = settings()["nass"]
+    dest = crop.raw_dir / "nass" / f"nass_state_{crop.key}_planting_progress.parquet"
+    if not dest.exists() or overwrite:
+        api_key = os.environ.get(cfg["api_key_env"])
+        if not api_key:
+            raise RuntimeError(f"Set {cfg['api_key_env']} to a Quick Stats API key.")
+        sess, frames = session(), []
+        for year in range(cfg["years"][0], cfg["years"][1] + 1):
+            params = {"key": api_key, "source_desc": "SURVEY", "agg_level_desc": "STATE",
+                      "commodity_desc": crop.nass["commodity_desc"], "short_desc": PROGRESS_DESC[crop.key],
+                      "year": str(year), "format": "JSON"}
+            r = _get(sess, cfg["api_url"], params)
+            rows = [] if r is None else r.json().get("data", [])
+            print(f"  {crop.key} planting progress {year}: {len(rows)} state-weeks")
+            if rows:
+                df = pd.DataFrame.from_records(rows)
+                frames.append(pd.DataFrame({
+                    "state_fips": df["state_fips_code"].astype(str).str.zfill(2),
+                    "state_alpha": df["state_alpha"], "year": df["year"].astype(int),
+                    "week_ending": pd.to_datetime(df["week_ending"]),
+                    "pct_planted": pd.to_numeric(df["Value"].astype(str).str.replace(",", ""), errors="coerce")}))
+        long = pd.concat(frames, ignore_index=True)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        long.to_parquet(dest, index=False)
+        record(dest, cfg["api_url"] + " (state crop progress, one call per year)", SOURCE)
+    out = crop.processed_dir / "planting_dates.parquet"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    median_planting(pd.read_parquet(dest)).to_parquet(out, index=False)
+    print(f"  wrote {out}")
+    return out
+
+
+def median_planting(long: pd.DataFrame, level: float = 50.0) -> pd.DataFrame:
+    """Day of year when ``level`` % of the crop was planted, by linear interpolation between weeks."""
+    rows = []
+    for (st, sa, y), g in long.dropna(subset=["pct_planted"]).groupby(["state_fips", "state_alpha", "year"]):
+        g = g.sort_values("week_ending")
+        doy = g["week_ending"].dt.dayofyear.to_numpy(float)
+        pct = np.maximum.accumulate(g["pct_planted"].to_numpy(float))
+        if pct.max() < level or pct.min() > level:
+            continue  # survey started after / ended before the midpoint
+        rows.append({"state_fips": st, "state_alpha": sa, "year": int(y),
+                     "plant50_doy": float(np.interp(level, pct, doy))})
+    return pd.DataFrame(rows)

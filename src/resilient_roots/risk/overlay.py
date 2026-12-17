@@ -63,10 +63,10 @@ def build(crop: Crop, write: bool = True) -> dict:
     # D-803 sanity checks
     m["check_small_population"] = m["population_est"] < 5000
     m["check_census_acres_only"] = m["acres_source"].fillna("").str.startswith("census")
-    m["check_small_loss"] = m["yield_change_pct_avg_hybrid"] > -2
+    m["check_small_loss"] = m["climate_yield_change_pct"] > -2
     # Climate models disagree by more than twice the size of the median change.
-    m["check_wide_model_spread"] = ((m["yield_change_pct_high"] - m["yield_change_pct_low"])
-                                    > 2 * m["yield_change_pct_avg_hybrid"].abs())
+    m["check_wide_model_spread"] = ((m["climate_yield_change_pct_high"] - m["climate_yield_change_pct_low"])
+                                    > 2 * m["climate_yield_change_pct"].abs())
     m["check_little_corn"] = m["corn_share_of_land"] < 0.02
     flags = ["check_small_population", "check_census_acres_only", "check_small_loss",
              "check_wide_model_spread", "check_little_corn"]
@@ -74,7 +74,7 @@ def build(crop: Crop, write: bool = True) -> dict:
     hl = m[(m["scenario"] == HEADLINE[0]) & (m["period"] == HEADLINE[1])]
     top = hl.sort_values("overlap_score", ascending=False).head(TOP_N)
     cols = ["fips", "county_name", "state_abbr", "overlap_score", "crop_risk_score", "fi_rate", "fi_pct",
-            "yield_change_pct_avg_hybrid", "acres", "population_est", "la_lowinc_share", "n_flags"] + flags
+            "climate_yield_change_pct", "acres", "population_est", "la_lowinc_share", "n_flags"] + flags
     unmatched = sorted(set(risk["fips"]) - set(fi["fips"]))
     report = {
         "fi_release": int(fi["release_year"].iloc[0]), "fi_data_year": int(fi["data_year"].iloc[0]),

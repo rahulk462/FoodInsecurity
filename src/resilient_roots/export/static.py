@@ -59,8 +59,8 @@ def counties_geojson(ov: pd.DataFrame, nj_fips: set) -> dict:
             k = SCEN[r["scenario"]] + PER[r["period"]]
             p[f"r{k}"] = _r(r["crop_risk_score"], 1)      # crop risk 0-100
             p[f"o{k}"] = _r(r["overlap_score"], 1)        # overlap 0-100
-            p[f"y{k}"] = _r(r["yield_change_pct_avg_hybrid"], 1)
-            p[f"i{k}"] = int(bool(r["in_trial_range"]))
+            p[f"y{k}"] = _r(r["climate_yield_change_pct"], 1)
+            p[f"i{k}"] = int(bool(r["in_data_range"]))
         props[f] = p
     feats = []
     for _, row in g.iterrows():
@@ -92,15 +92,21 @@ def county_details(ov, hy, nj_notes) -> dict[str, dict]:
         d = {"fips": f, "name": first["county_name"], "state": first["state_abbr"],
              "acres": _r(first["acres"], 0), "fi": _r(first["fi_rate"], 3), "fi_year": int(first["data_year"])
              if pd.notna(first["data_year"]) else None, "pop": _r(first["population_est"], 0),
-             "la": _r(first.get("la_lowinc_share"), 3), "la_pop": _r(first.get("la_lowinc_pop"), 0), "trend": [],
+             "la": _r(first.get("la_lowinc_share"), 3), "la_pop": _r(first.get("la_lowinc_pop"), 0),
+             "slope": _r(first.get("trend_slope_bu_per_year"), 2), "trend": [],
              "hybrids": {}}
         for _, r in sub.iterrows():
             k = SCEN[r["scenario"]] + PER[r["period"]]
             d["trend"].append({"k": k, "stress": _r(r["stress_index"]), "dstress": _r(r["delta_stress"]),
-                               "y": _r(r["yield_change_pct_avg_hybrid"], 1), "lo": _r(r["yield_change_pct_low"], 1),
-                               "hi": _r(r["yield_change_pct_high"], 1), "in": bool(r["in_trial_range"]),
+                               "y": _r(r["climate_yield_change_pct"], 1), "lo": _r(r["climate_yield_change_pct_low"], 1),
+                               "hi": _r(r["climate_yield_change_pct_high"], 1), "in": bool(r["in_data_range"]),
                                "risk": _r(r["crop_risk_score"], 1), "overlap": _r(r["overlap_score"], 1),
-                               "heat": _r(r["heat_days_flower"], 1), "deficit": _r(r["water_deficit_mm"], 0)})
+                               "heat": _r(r["heat_days_flower"], 1), "deficit": _r(r["water_deficit_mm"], 0),
+                               # Phase 14: technology trend + farm-yield climate model (D-1406)
+                               "today": _r(r["trend_yield_today_bu"], 0), "tech": _r(r["tech_trend_yield_bu"], 0),
+                               "proj": _r(r["projected_yield_bu"], 0), "plo": _r(r["projected_yield_low_bu"], 0),
+                               "phi": _r(r["projected_yield_high_bu"], 0), "net": _r(r["projected_change_vs_today_pct"], 1),
+                               "dhot": _r(r["d_hot_days35"], 1), "ytrial": _r(r["trial_yield_change_pct"], 1)})
             g = hy_by.get((f, r["scenario"], r["period"]))
             if g is not None:
                 d["hybrids"][k] = [{"h": x.hybrid, "g": x.group[0], "m": _r(x.yield_median), "lo": _r(x.yield_p10),
@@ -122,6 +128,7 @@ def build(crop: Crop, write: bool = True) -> dict:
     cands = pd.read_csv(d / "resilience" / "candidate_genes.csv")
     rep6 = json.loads((d / "resilience" / "resilience_report.json").read_text())
     rep7 = json.loads((d / "risk" / "risk_report.json").read_text())
+    rep14 = json.loads((d / "trend" / "trend_report.json").read_text())
     cv = pd.read_csv(d / "models" / "cv_results.csv")
     sites, _ = verified_sites()
 
@@ -145,7 +152,8 @@ def build(crop: Crop, write: bool = True) -> dict:
                  "bonferroni_nlp": _r(-np.log10(rep6["bonferroni_p"]), 3), "lambda_gc": _r(rep6["lambda_gc"], 3),
                  "h2": _r(rep6["h2_fw_slope_snp"], 3), "peaks": peaks, "reference": "B73 RefGen_v5"}
     nj_out = {"counties": [{"fips": r.fips, "name": r.county_name, "acres": _r(r.acres, 0), "fi": _r(r.fi_rate, 3),
-                            "y": _r(r.yield_change_pct_avg_hybrid, 1), "risk": _r(r.crop_risk_score, 1),
+                            "y": _r(r.climate_yield_change_pct, 1), "net": _r(getattr(r, "projected_change_vs_today_pct", None), 1),
+                            "risk": _r(r.crop_risk_score, 1),
                             "overlap": _r(r.overlap_score, 1), "la": _r(getattr(r, "la_lowinc_share", None), 3), "heat0": _r(r.baseline_heat_days_flower, 1),
                             "heat": _r(r.heat_days_flower, 1), "def0": _r(r.baseline_water_deficit_mm, 0),
                             "def": _r(r.water_deficit_mm, 0), "note": r.note} for r in nj.itertuples()],
@@ -157,8 +165,12 @@ def build(crop: Crop, write: bool = True) -> dict:
         "crop": crop.key, "scenarios": {"m": "moderate emissions (SSP2-4.5)", "h": "high emissions (SSP5-8.5)"},
         "periods": {"50": "2036–2065", "85": "2070–2099"},
         "climate_models": rep7["models_used"],
+        "trend": {"us_slope_bu_per_year": _r(rep14["national_trend"]["slope_bu_per_year"], 2),
+                  "edd_pct_per_degree_day": _r(100 * rep14["first_difference_model"]["coef"]["edd"], 3),
+                  "headline": {k: _r(v, 1) for k, v in rep7["headline_production_weighted"].items()}},
         "cv": cv.round(3).to_dict("records"),
         "sources": ["Genomes to Fields 2014–2024 (G2F GxE competition release)", "LOCA2 CMIP6 (UCSD)",
+                    "NOAA nClimGrid-Daily county weather 2000–2025", "USDA NASS Crop Progress (planting dates)",
                     "USDA NASS Quick Stats", "County Health Rankings 2025 (Map the Meal Gap 2022)",
                     "USDA ERS Food Access Research Atlas 2019", "Census TIGER 2023", "MaizeGDB B73 v5",
                     "Community FoodBank of NJ Find Food locator (partial NJ pantry list)"],

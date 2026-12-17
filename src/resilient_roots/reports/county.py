@@ -52,20 +52,40 @@ def lede(c: pd.Series, mid: dict) -> str:
         return ("Little or no grain corn is grown here, so changes in corn yields matter less for local farms. "
                 "The food-insecurity picture below still applies.")
     if mid["yield_change"] is None:
-        return ("Corn is grown here, but the projected climate is beyond what our field trials covered, "
-                "so we do not estimate future yields.")
-    size = "a small" if mid["yield_change"] > -4 else ("a moderate" if mid["yield_change"] > -8 else "a large")
-    return (f"Corn here faces {size} squeeze from hotter, drier summers: about {abs(mid['yield_change']):.0f}% "
-            f"less grain by mid-century for a typical variety, more under high emissions.")
+        return ("Corn is grown here, but the projected summer heat is beyond anything US corn counties saw in "
+                "2000–2025, so we do not estimate future yields.")
+    size = "a small" if mid["yield_change"] > -8 else ("a moderate" if mid["yield_change"] > -15 else "a large")
+    txt = (f"Hotter summers put {size} squeeze on corn here: about {abs(mid['yield_change']):.0f}% "
+           f"less grain by mid-century than farms would otherwise grow, more under high emissions.")
+    if mid.get("net") is not None:
+        txt += (f" Better seed and farming keep pushing yields up, so a typical year could still be "
+                f"{'about the same as' if abs(mid['net']) < 2 else ('above' if mid['net'] > 0 else 'below')} today's.")
+    return txt
+
+
+def farming_sentence(c: pd.Series) -> str:
+    """Today's yield, the technology trend, and the projected yield around 2050 (D-1406)."""
+    if not c["acres"] or pd.isna(c.get("projected_yield_bu")) or pd.isna(c.get("trend_yield_today_bu")):
+        return ""
+    return (f"Farms here grow about {c['trend_yield_today_bu']:.0f} bushels of corn per acre in a normal year today. "
+            f"Better seed, equipment and methods have added about {c['trend_slope_bu_per_year']:.1f} bushels per acre "
+            f"each year since 2000. If that keeps up, a normal year around 2050 would give about "
+            f"{c['tech_trend_yield_bu']:.0f} bushels. Hotter summers take about "
+            f"{abs(c['climate_yield_change_pct']):.0f}% of that back, leaving about {c['projected_yield_bu']:.0f} bushels "
+            f"(climate models range {c['projected_yield_low_bu']:.0f}–{c['projected_yield_high_bu']:.0f}): "
+            f"{abs(c['projected_change_vs_today_pct']):.0f}% {'more' if c['projected_change_vs_today_pct'] >= 0 else 'less'} "
+            f"than today.")
 
 
 def caveats(c: pd.Series) -> list[str]:
-    k = ["These are estimates built from field trials and climate models, not forecasts for any single year."]
+    k = ["These are estimates built from past farm yields, field trials and climate models, not forecasts for any single year."]
     if c.get("acres_source", "") and str(c.get("acres_source")).startswith("census"):
         k.append("Corn acreage comes from the Census of Agriculture, which is updated only every five years.")
-    k.append("The yield losses may be too high. At the same farm site, yields drop only about half as much in a hot, dry year as our estimate assumes, so the real loss could be about half of what is shown.")
-    k.append("We assume rain-fed fields. Irrigated farms would lose less to dry spells.")
-    k.append("We do not include changes farmers will make, like planting earlier or buying newer seed.")
+    k.append("The heat losses come from how real farm yields dropped in hot years from 2000 to 2025. Farmers may find "
+             "new ways to cope with heat that past years don't show, so losses could be smaller.")
+    k.append("We assume yields keep rising at the 2000–2025 pace. No one knows if they will, especially after 2050.")
+    k.append("Earlier planting in warmer springs is included, but it barely changes the result. Pests are only "
+             "included roughly, through warmer winters.")
     if c.get("check_small_population"):
         k.append("Fewer than 5,000 people live here, so the food-insecurity rate is less certain.")
     if c.get("check_wide_model_spread"):
@@ -98,14 +118,15 @@ def build(crop: Crop, write: bool = True, fips: list[str] | None = None) -> dict
         trend = []
         for sc, pe, label in TREND:
             r = keys.loc[(f, sc, pe)]
-            ok = bool(r["in_trial_range"])
-            trend.append({"label": label, "value": float(r["yield_change_pct_avg_hybrid"]) if ok else None,
-                          "low": float(r["yield_change_pct_low"]) if ok else 0,
-                          "high": float(r["yield_change_pct_high"]) if ok else 0})
+            ok = bool(r["in_data_range"])
+            trend.append({"label": label, "value": float(r["climate_yield_change_pct"]) if ok else None,
+                          "low": float(r["climate_yield_change_pct_low"]) if ok else 0,
+                          "high": float(r["climate_yield_change_pct_high"]) if ok else 0})
         vals = [abs(t[k]) for t in trend if t["value"] is not None for k in ("value", "low", "high")]
         vals = [v * 1.15 for v in vals]  # room for the label
         mid = {"yield_change": trend[0]["value"],
-               "change_txt": f"{trend[0]['value']:+.0f}%" if trend[0]["value"] is not None else "n/a"}
+               "change_txt": f"{trend[0]['value']:+.0f}%" if trend[0]["value"] is not None else "n/a",
+               "net": float(c["projected_change_vs_today_pct"]) if pd.notna(c.get("projected_change_vs_today_pct")) else None}
         g = hy_by.get(f)
         hybrids, gap_txt = [], ""
         if g is not None and len(g):
@@ -137,7 +158,7 @@ def build(crop: Crop, write: bool = True, fips: list[str] | None = None) -> dict
             c=c, lede=lede(c, mid), mid=mid, trend=[t for t in trend] if vals else [],
             chart_max=max(vals) if vals else 1, hybrids=hybrids, gap_txt=gap_txt,
             acres_txt=_round_acres(c["acres"]), fi_txt=f"{fi:.0%}" if pd.notna(fi) else "n/a",
-            fi_sentence=fi_sentence, access_sentence=access_sentence, pantries=pantries, pantry_note=pantry_note, caveats=caveats(c),
+            farming_sentence=farming_sentence(c), fi_sentence=fi_sentence, access_sentence=access_sentence, pantries=pantries, pantry_note=pantry_note, caveats=caveats(c),
             risk_txt=f"{c['crop_risk_score']:.0f}" if pd.notna(c["crop_risk_score"]) else "n/a",
             overlap_txt=f"{c['overlap_score']:.0f}" if pd.notna(c["overlap_score"]) else "n/a", generated=gen)
         if write:
