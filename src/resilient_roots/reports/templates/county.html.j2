@@ -41,32 +41,48 @@
 
 <div class="grid">
   <div class="stat"><b>{{ acres_txt }}</b><span>acres of grain corn harvested each year</span></div>
-  <div class="stat"><b class="{{ 'bad' if mid.yield_change is not none and mid.yield_change < -0.5 else '' }}">{{ mid.change_txt }}</b><span>corn yield lost to hotter summers by about 2050, if emissions stay moderate</span></div>
+  <div class="stat"><b class="{{ 'bad' if (mid.net if mid.net is not none else mid.yield_change) is not none and (mid.net if mid.net is not none else mid.yield_change) < -0.5 else 'good' }}">{{ mid.change_txt }}</b><span>{% if mid.net is not none %}corn yield by about 2050 vs today, counting better farming and every climate factor (moderate emissions){% else %}change in corn yield from climate by about 2050 (moderate emissions){% endif %}</span></div>
   <div class="stat"><b>{{ fi_txt }}</b><span>of residents could not always afford enough food ({{ c.data_year }})</span></div>
 </div>
 
-<h2>Better farming vs hotter summers</h2>
-{% if farming_sentence %}<p>{{ farming_sentence }}</p>{% endif %}
-<h2>How the heat risk grows over time</h2>
-{% if trend %}
-<p>Each bar is the share of corn yield lost to the changed climate, compared with what the same farms would grow in the weather of 2000–2025. The thin line shows the range across six climate models.</p>
-<svg viewBox="0 0 700 {{ 34 * trend|length + 10 }}" width="100%" role="img" aria-label="Yield change by period and emissions path">
-  {% set x0 = 240 %}{% set scale = 380 / chart_max %}
-  <line x1="{{ x0 }}" y1="4" x2="{{ x0 }}" y2="{{ 34 * trend|length + 4 }}" stroke="#999"/>
-  {% for t in trend %}{% set y = 6 + loop.index0 * 34 %}
-  <text x="0" y="{{ y + 15 }}">{{ t.label }}</text>
-  {% if t.value is not none %}
-  {% set a = t.value|abs %}{% set lo = [t.low|abs, t.high|abs]|min %}{% set hi = [t.low|abs, t.high|abs]|max %}
-  <rect x="{{ x0 }}" y="{{ y + 3 }}" width="{{ a * scale }}" height="16" fill="{{ '#b4491f' if t.value < 0 else '#3c7a4a' }}" opacity=".8"/>
-  <line x1="{{ x0 + lo * scale }}" x2="{{ x0 + hi * scale }}" y1="{{ y + 11 }}" y2="{{ y + 11 }}" stroke="#1d2a2a" stroke-width="1.5"/>
-  <text x="{{ x0 + ([a, hi]|max) * scale + 6 }}" y="{{ y + 15 }}">{{ '%+.0f' % t.value }}%</text>
+<h2>What each factor does, around 2050</h2>
+{% if factors %}
+<p>Each bar is one factor's own effect on corn yield here, all on the same scale (moderate emissions). Green raises yield, orange lowers it. The dark bar is the result of all of them together, compared with today.</p>
+<svg viewBox="0 0 700 {{ 26 * (factors|length) + 46 }}" width="100%" role="img" aria-label="Effect of each factor on corn yield around 2050">
+  {% set x0 = 420 %}{% set scale = 250 / chart_max %}
+  <line x1="{{ x0 }}" y1="2" x2="{{ x0 }}" y2="{{ 26 * (factors|length) + 44 }}" stroke="#999"/>
+  {% for f in factors %}{% set y = 4 + loop.index0 * 26 %}
+  <text x="0" y="{{ y + 14 }}">{{ f.label }}</text>
+  {% if f.value is not none %}
+  {% set w = (f.value|abs) * scale %}
+  <rect x="{{ x0 - w if f.value < 0 else x0 }}" y="{{ y + 3 }}" width="{{ [w, 0.5]|max }}" height="15" fill="{{ '#b4491f' if f.value < 0 else '#3c7a4a' }}" opacity=".85"/>
+  <text x="{{ x0 - w - 5 if f.value < 0 else x0 + w + 5 }}" y="{{ y + 14 }}" text-anchor="{{ 'end' if f.value < 0 else 'start' }}">{{ '%+.1f' % f.value }}%</text>
   {% else %}
-  <text x="{{ x0 + 8 }}" y="{{ y + 15 }}" fill="#5d6b6b">not estimated: hotter than any US corn county in 2000–2025</text>
+  <text x="{{ x0 + 6 }}" y="{{ y + 14 }}" fill="#5d6b6b">{{ f.note or 'n/a' }}</text>
   {% endif %}
   {% endfor %}
+  {% set y = 12 + (factors|length) * 26 %}
+  <line x1="0" x2="700" y1="{{ y - 4 }}" y2="{{ y - 4 }}" stroke="#d9dfdc"/>
+  <text x="0" y="{{ y + 16 }}" font-weight="700">All together, vs today</text>
+  {% if net0 is not none %}{% set w = (net0|abs) * scale %}
+  <rect x="{{ x0 - w if net0 < 0 else x0 }}" y="{{ y + 4 }}" width="{{ [w, 0.5]|max }}" height="17" fill="#1d2a2a"/>
+  <text x="{{ x0 - w - 5 if net0 < 0 else x0 + w + 5 }}" y="{{ y + 17 }}" text-anchor="{{ 'end' if net0 < 0 else 'start' }}" font-weight="700">{{ '%+.0f' % net0 }}%</text>
+  {% endif %}
 </svg>
+{% if farming_sentence %}<p>{{ farming_sentence }}</p>{% endif %}
+<h2>Over time and under higher emissions</h2>
+<table>
+  <tr><th></th><th>Better farming</th><th>Extreme heat</th><th>Warmer season</th><th>Rain</th><th>Planting</th><th>Pests</th><th>All together vs today</th></tr>
+  {% for t in trend %}
+  <tr><td>{{ t.label }}</td>
+    {% if t.ok %}{% for f in t.factors[:6] %}<td class="num {{ 'bad' if f.value is not none and f.value < -0.5 else ('good' if f.value is not none and f.value > 0.5 else '') }}">{{ f.txt }}</td>{% endfor %}
+    <td class="num"><b>{{ ('%+.0f%%' % t.net) if t.net is not none else '–' }}</b></td>
+    {% else %}<td colspan="7" class="note">not estimated: hotter than any US corn county in 2000–2025</td>{% endif %}</tr>
+  {% endfor %}
+</table>
+<p class="note">Factors multiply, so "all together" is not their simple sum. Climate-model range for the climate part around 2050: {{ '%+.0f' % c.climate_yield_change_pct_low }}% to {{ '%+.0f' % c.climate_yield_change_pct_high }}%. Soils showed no clear effect in the field trials, so they are not in the projection.</p>
 {% else %}
-<p>We could not estimate corn yields here: the projected summers are hotter than any US corn county saw in 2000–2025, and we do not guess beyond the data.</p>
+<p>{% if not c.acres %}Little or no grain corn is grown here, so we do not break down corn yield changes.{% else %}We could not estimate corn yields here: the projected summers are hotter than any US corn county saw in 2000–2025, and we do not guess beyond the data.{% endif %}</p>
 {% endif %}
 
 <h2>Which corn varieties hold up best</h2>
@@ -100,7 +116,7 @@
 </ul>
 
 <footer>
-  Sources: Genomes to Fields maize trials 2014–2024; USDA NASS county corn yields 2000–2025 and Crop Progress planting dates; NOAA nClimGrid daily county weather; LOCA2 climate projections (six models); USDA NASS county corn statistics; County Health Rankings (Feeding America Map the Meal Gap {{ c.data_year }}); USDA ERS Food Access Research Atlas 2019. Scores: crop risk {{ risk_txt }} of 100; overlap with food insecurity {{ overlap_txt }} of 100. Method details: docs/methods.md, decisions D-201 to D-1409. Generated {{ generated }}.
+  Sources: Genomes to Fields maize trials 2014–2024; USDA NASS county corn yields 2000–2025 and Crop Progress planting dates; NOAA nClimGrid daily county weather; LOCA2 climate projections (six models); USDA NASS county corn statistics; County Health Rankings (Feeding America Map the Meal Gap {{ c.data_year }}); USDA ERS Food Access Research Atlas 2019. Scores: crop risk {{ risk_txt }} of 100; overlap with food insecurity {{ overlap_txt }} of 100. Method details: docs/methods.md, decisions D-201 to D-1412. Generated {{ generated }}.
 </footer>
 </main>
 </body>

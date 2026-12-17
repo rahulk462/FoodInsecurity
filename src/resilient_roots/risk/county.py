@@ -226,6 +226,7 @@ def project(crop: Crop, write: bool = True) -> dict:
                                 risk.groupby(["scenario", "period"])["in_data_range"].mean().round(3).items()},
         "headline_counties_with_corn": int((hl["acres"] > 0).sum()),
         "headline_counties_scored": int(hl["crop_risk_score"].notna().sum()),
+        "factor_breakdown": factor_table(risk).round(2).to_dict("records"),
         "hybrids_projected": panel[["hybrid", "group", "resilience_score", "n_envs"]].to_dict("records"),
     }
     report["in_range_share"] = {"/".join(k): v for k, v in
@@ -238,6 +239,8 @@ def project(crop: Crop, write: bool = True) -> dict:
         hy.to_parquet(out / "county_hybrid_yield.parquet", index=False)
         (out / "risk_report.json").write_text(json.dumps(report, indent=2, default=float))
         plot_risk(risk, out / "crop_risk_map.png")
+        plot_factor_breakdown(factor_table(risk), out / "factor_breakdown.png")
+        plot_net_map(risk, out / "net_change_map.png")
     return {"report": report, "risk": risk, "hybrid_yield": hy}
 
 
@@ -290,6 +293,10 @@ def add_trend(crop: Crop, risk: pd.DataFrame) -> pd.DataFrame:
     r.loc[fill, "trend_slope_bu_per_year"] = st.fillna(nat)
     r.loc[fill, "trend_source"] = np.where(st.notna(), "state slope through recent yield",
                                            "national slope through recent yield")
+    # D-1412: a falling line (Montana, Colorado; shrinking irrigated acreage, not technology going
+    # backwards) is not projected forward: technology gains are floored at zero.
+    r["trend_slope_fitted"] = r["trend_slope_bu_per_year"]
+    r["trend_slope_bu_per_year"] = r["trend_slope_bu_per_year"].clip(lower=0)
     mid = {k: (a + b) / 2 for k, (a, b) in periods().items()}
     from resilient_roots.risk.trend import REF_YEAR
     years_ahead = r["period"].map(mid).where(r["period"] != "baseline", REF_YEAR) - REF_YEAR
@@ -330,6 +337,110 @@ def plot_risk(risk: pd.DataFrame, path) -> None:
     g.boundary.plot(ax=ax, lw=0.05, color="#999")
     ax.set_title("Corn crop risk by county, SSP2-4.5 mid-century (2036-2065)\n"
                  "grey hatched = heat beyond what US corn counties saw in 2000-2025 (not projected)")
+    ax.set_axis_off()
+    fig.tight_layout()
+    fig.savefig(path)
+    plt.close(fig)
+
+
+# ---------------------------------------------------------------- every factor, side by side (D-1411)
+FACTOR_ROWS = [("tech_gain_pct", "Better seed and farming"), ("part_edd_pct", "Extreme heat (days above 29 °C)"),
+               ("part_gdd_pct", "Longer, warmer season"), ("part_rain_pct", "Rain changes"),
+               ("part_planting_pct", "Earlier planting"), ("part_pests_proxy_pct", "Pests (warmer winters)"),
+               ("soils", "Soils (no clear effect)")]
+SCEN_LABEL = {("ssp245", "mid_century"): "Around 2050, moderate emissions",
+              ("ssp245", "late_century"): "Around 2085, moderate emissions",
+              ("ssp585", "mid_century"): "Around 2050, high emissions",
+              ("ssp585", "late_century"): "Around 2085, high emissions"}
+
+
+def factor_table(risk: pd.DataFrame) -> pd.DataFrame:
+    """Corn-production-weighted effect of each factor and the net change vs today, per scenario and period."""
+    rows = []
+    for (sc, pe), g in risk[risk["period"] != "baseline"].groupby(["scenario", "period"]):
+        g = g[(g["acres"] > 0) & g["in_data_range"] & g["trend_yield_today_bu"].notna()]
+        w = g["acres"] * g["trend_yield_today_bu"]
+        row = {"scenario": sc, "period": pe}
+        for col, _ in FACTOR_ROWS:
+            row[col] = 0.0 if col == "soils" else float(np.average(g[col], weights=w))
+        row["climate_yield_change_pct"] = float(np.average(g["climate_yield_change_pct"], weights=w))
+        row["projected_change_vs_today_pct"] = float(np.average(g["projected_change_vs_today_pct"], weights=w))
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
+GAIN, LOSS, NET, INK, MUTED = "#3c7a4a", "#b4491f", "#1d2a2a", "#1d2a2a", "#6b7774"
+
+
+def factor_bars(ax, values: list[float], labels: list[str], net: float, lim: float, title: str) -> None:
+    """One horizontal bar per factor on a shared scale, then the net; every bar labelled with its value."""
+    n = len(values)
+    ys = np.arange(n, 0, -1, dtype=float)  # factors top to bottom, net below a rule
+    for y, v in zip(ys, values):
+        ax.barh(y, v, height=0.62, color=GAIN if v > 0 else LOSS, alpha=0.9)
+        txt = "0%" if abs(v) < 0.05 else f"{v:+.1f}%"
+        ax.text(v + (lim * 0.02 if v >= 0 else -lim * 0.02), y, txt, va="center",
+                ha="left" if v >= 0 else "right", fontsize=7.5, color=INK)
+    ny = -0.35
+    ax.barh(ny, net, height=0.75, color=NET)
+    ax.text(net + (lim * 0.02 if net >= 0 else -lim * 0.02), ny, f"{net:+.1f}%", va="center",
+            ha="left" if net >= 0 else "right", fontsize=8, fontweight="bold", color=INK)
+    ax.axhline(0.4, color="#c9cfcc", lw=0.8)
+    ax.axvline(0, color="#8a9491", lw=0.8)
+    ax.set_yticks(list(ys) + [ny])
+    ax.set_yticklabels(labels + ["Net change vs today"], fontsize=7.5)
+    ax.get_yticklabels()[-1].set_fontweight("bold")
+    ax.set_xlim(-lim, lim)
+    ax.set_title(title, fontsize=8.5, loc="left")
+    ax.tick_params(axis="x", labelsize=7)
+    ax.xaxis.set_major_formatter(lambda x, _: f"{x:+.0f}%" if x else "0")
+    for s in ("top", "right", "left"):
+        ax.spines[s].set_visible(False)
+    ax.tick_params(axis="y", length=0)
+
+
+def plot_factor_breakdown(tbl: pd.DataFrame, path) -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    fig, axes = plt.subplots(2, 2, figsize=(10, 6.4), dpi=150, sharex=True)
+    vals = tbl[[c for c, _ in FACTOR_ROWS]].abs().to_numpy()
+    lim = float(np.ceil(max(vals.max(), tbl["projected_change_vs_today_pct"].abs().max()) / 10) * 10 + 10)
+    for ax, key in zip(axes.ravel(), SCEN_LABEL):
+        r = tbl[(tbl["scenario"] == key[0]) & (tbl["period"] == key[1])].iloc[0]
+        factor_bars(ax, [r[c] for c, _ in FACTOR_ROWS], [lab for _, lab in FACTOR_ROWS],
+                    r["projected_change_vs_today_pct"], lim, SCEN_LABEL[key])
+    for ax in axes[:, 1]:
+        ax.set_yticklabels([])
+    fig.suptitle("What each factor does to US corn yields (corn-weighted average of counties, % vs 2025)",
+                 fontsize=10, x=0.01, ha="left")
+    fig.text(0.01, 0.005, "Green raises yield, orange lowers it. Factors multiply, so the net is not their simple sum. "
+             "Soils showed no clear effect in the field trials and are not in the projection.", fontsize=7, color=MUTED)
+    fig.tight_layout(rect=(0, 0.03, 1, 0.96))
+    fig.savefig(path)
+    plt.close(fig)
+
+
+def plot_net_map(risk: pd.DataFrame, path) -> None:
+    """Net projected change vs today (technology trend and every climate factor), headline scenario."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.colors import TwoSlopeNorm
+    g = gpd.read_file(PROCESSED_DIR / "counties.gpkg")
+    hl = risk[(risk["scenario"] == HEADLINE[0]) & (risk["period"] == HEADLINE[1])]
+    g = g[~g["state_fips"].isin(["02", "15", "60", "66", "69", "72", "78"])]
+    g = g.merge(hl[["fips", "projected_change_vs_today_pct", "in_data_range", "acres"]], on="fips", how="left").to_crs(5070)
+    fig, ax = plt.subplots(figsize=(10, 6), dpi=150)
+    g.plot(ax=ax, color="#ecebe6", edgecolor="none")
+    has = g["projected_change_vs_today_pct"].notna() & (g["acres"] > 0)
+    g[has].plot(ax=ax, column="projected_change_vs_today_pct", cmap="RdYlGn", norm=TwoSlopeNorm(0, -40, 40),
+                legend=True, legend_kwds={"shrink": 0.6, "label": "corn yield vs today, all factors (%)", "extend": "both"})
+    g[g["in_data_range"] == False].plot(ax=ax, color="#d9d9d9", hatch="///", edgecolor="none")  # noqa: E712
+    g.boundary.plot(ax=ax, lw=0.05, color="#999")
+    ax.set_title("Corn yield around 2050 vs today, moderate emissions: better farming + heat + warmth + rain + "
+                 "planting + pests\nlight grey = little or no corn; hatched = heat beyond 2000-2025 experience",
+                 fontsize=9)
     ax.set_axis_off()
     fig.tight_layout()
     fig.savefig(path)

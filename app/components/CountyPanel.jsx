@@ -5,23 +5,30 @@ import FactorToggles from "@/components/FactorToggles";
 
 function TrendChart({ trend }) {
   const rows = SCENARIOS.map((s) => ({ ...s, t: trend.find((x) => x.k === s.key) }));
+  // net change vs today (technology + every climate factor); range from the climate models' spread
+  rows.forEach((r) => {
+    if (r.t && r.t.in && r.t.net != null && r.t.today) {
+      r.t = { ...r.t, y: r.t.net, lo: 100 * (r.t.plo / r.t.today - 1), hi: 100 * (r.t.phi / r.t.today - 1) };
+    } else if (r.t) r.t = { ...r.t, in: false };
+  });
   const max = Math.max(4, ...rows.flatMap((r) => (r.t && r.t.in ? [Math.abs(r.t.lo ?? 0), Math.abs(r.t.hi ?? 0), Math.abs(r.t.y ?? 0)] : [])));
   const W = 340, x0 = 150, sc = (W - x0 - 40) / max;
+  const xm = x0 + (W - x0) / 2, sc2 = ((W - x0) / 2 - 30) / max; // zero in the middle: gains right, losses left
   return (
     <svg viewBox={`0 0 ${W} ${rows.length * 26 + 6}`} width="100%" role="img" aria-label="Yield change by scenario">
-      <line x1={x0} x2={x0} y1={2} y2={rows.length * 26 + 2} stroke="#aaa" />
+      <line x1={xm} x2={xm} y1={2} y2={rows.length * 26 + 2} stroke="#aaa" />
       {rows.map((r, i) => {
         const y = 4 + i * 26;
         if (!r.t || !r.t.in) return (
           <g key={r.key}><text x={0} y={y + 13} fontSize="11">{r.label}</text>
             <text x={x0 + 6} y={y + 13} fontSize="11" fill="#5f6b69">not projected</text></g>);
-        const a = Math.abs(r.t.y), lo = Math.min(Math.abs(r.t.lo), Math.abs(r.t.hi)), hi = Math.max(Math.abs(r.t.lo), Math.abs(r.t.hi));
+        const X = (v) => xm + v * sc2;
         return (
           <g key={r.key}>
             <text x={0} y={y + 13} fontSize="11">{r.label}</text>
-            <rect x={x0} y={y + 3} width={a * sc} height={13} fill={r.t.y < 0 ? "#b4491f" : "#3c7a4a"} opacity=".85" />
-            <line x1={x0 + lo * sc} x2={x0 + hi * sc} y1={y + 9.5} y2={y + 9.5} stroke="#1c2626" strokeWidth="1.3" />
-            <text x={x0 + Math.max(a, hi) * sc + 4} y={y + 13} fontSize="11">{signed(r.t.y)}%</text>
+            <rect x={Math.min(X(0), X(r.t.y))} y={y + 3} width={Math.abs(r.t.y) * sc2} height={13} fill={r.t.y < 0 ? "#b4491f" : "#3c7a4a"} opacity=".85" />
+            <line x1={X(r.t.lo)} x2={X(r.t.hi)} y1={y + 9.5} y2={y + 9.5} stroke="#1c2626" strokeWidth="1.3" />
+            <text x={r.t.y < 0 ? Math.min(X(r.t.y), X(r.t.lo)) - 3 : Math.max(X(r.t.y), X(r.t.hi)) + 3} y={y + 13} fontSize="11" textAnchor={r.t.y < 0 ? "end" : "start"}>{signed(r.t.y)}%</text>
           </g>);
       })}
     </svg>
@@ -34,7 +41,7 @@ function FarmingVsHeat({ t, slope }) {
   const rows = [
     { l: "today (normal year)", v: t.today, c: "#5f6b69" },
     { l: "better farming only", v: t.tech, c: "#3c7a4a" },
-    { l: "farming + hotter summers", v: t.proj, c: "#b4491f", lo: t.plo, hi: t.phi },
+    { l: "farming + all climate factors", v: t.proj, c: "#1c2626", lo: t.plo, hi: t.phi },
   ];
   return (
     <>
@@ -110,7 +117,7 @@ export default function CountyPanel({ fips, scen, onClose, on: onProp, setOn: se
       <h2>{d.name} County</h2>
       <div className="stats">
         <div className="stat"><b>{num(d.acres)}</b><span>acres of grain corn</span></div>
-        <div className="stat"><b>{t.in ? signed(t.y) + "%" : "–"}</b><span>yield lost to hotter summers, {label}</span></div>
+        <div className="stat"><b>{t.in && t.net != null ? signed(t.net) + "%" : "–"}</b><span>corn yield vs today, all factors, {label}</span></div>
         <div className="stat"><b>{pct(d.fi)}</b><span>food insecure ({d.fi_year})</span></div>
         <div className="stat"><b>{pct(d.la)}</b><span>low income and far from a supermarket (USDA 2019)</span></div>
       </div>
@@ -118,10 +125,10 @@ export default function CountyPanel({ fips, scen, onClose, on: onProp, setOn: se
       <FactorResult t={t} on={on} model={model} />
       {t.ft !== undefined && <FactorToggles on={on} setOn={setOn} model={model} setModel={setModel} values={t} trialValue={t.fo} />}
       {d.note && <p className="small">{d.note}</p>}
-      <h3 style={{ fontSize: 15, marginBottom: 2 }}>Better farming vs hotter summers</h3>
+      <h3 style={{ fontSize: 15, marginBottom: 2 }}>Bushels per acre: today, better farming, all factors</h3>
       <FarmingVsHeat t={t} slope={d.slope} />
-      <h3 style={{ fontSize: 15, marginBottom: 2 }}>Climate effect</h3>
-      <p className="small muted" style={{ marginTop: 0 }}>Share of corn yield lost to the changed climate vs 2000–2025 weather, from real farm yields; line = range across 6 climate models.</p>
+      <h3 style={{ fontSize: 15, marginBottom: 2 }}>All factors together, by period</h3>
+      <p className="small muted" style={{ marginTop: 0 }}>Corn yield vs today with better farming and every climate factor; line = range across 6 climate models.</p>
       <TrendChart trend={d.trend} />
       {t.in && t.dhot != null && <p className="small muted">About {num(t.dhot, 0)} more days above 35 °C each growing season ({label}). The field-trial estimate for the same climate is {signed(t.ytrial)}%.</p>}
       <h3 style={{ fontSize: 15, marginBottom: 2 }}>Best and worst varieties</h3>
