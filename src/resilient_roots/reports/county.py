@@ -47,6 +47,22 @@ def _round_acres(a: float) -> str:
     return f"{a / 1000:,.0f},000" if a >= 10000 else f"{a:,.0f}"
 
 
+FACTORS = [("tech_gain_pct", "Better seed and farming"), ("part_edd_pct", "Extreme heat (days above 29 °C)"),
+           ("part_gdd_pct", "Longer, warmer season"), ("part_rain_pct", "Rain changes"),
+           ("part_planting_pct", "Earlier planting"), ("part_pests_proxy_pct", "Pests (warmer winters)")]
+
+
+def factor_rows(r: pd.Series) -> list[dict]:
+    """Each factor's own effect (% of yield) for one county and scenario, plus the net change vs today (D-1411)."""
+    def pct0(v):
+        return "–" if v is None else ("0%" if abs(v) < 0.5 else f"{v:+.0f}%")
+    rows = [{"label": lab, "value": float(r[col]) if pd.notna(r.get(col)) else None} for col, lab in FACTORS]
+    for x in rows:
+        x["txt"] = pct0(x["value"])
+    rows.append({"label": "Soils", "value": None, "note": "no clear effect found"})
+    return rows
+
+
 def lede(c: pd.Series, mid: dict) -> str:
     if not c["acres"]:
         return ("Little or no grain corn is grown here, so changes in corn yields matter less for local farms. "
@@ -54,13 +70,14 @@ def lede(c: pd.Series, mid: dict) -> str:
     if mid["yield_change"] is None:
         return ("Corn is grown here, but the projected summer heat is beyond anything US corn counties saw in "
                 "2000–2025, so we do not estimate future yields.")
-    size = "a small" if mid["yield_change"] > -8 else ("a moderate" if mid["yield_change"] > -15 else "a large")
-    txt = (f"Hotter summers put {size} squeeze on corn here: about {abs(mid['yield_change']):.0f}% "
-           f"less grain by mid-century than farms would otherwise grow, more under high emissions.")
-    if mid.get("net") is not None:
-        txt += (f" Better seed and farming keep pushing yields up, so a typical year could still be "
-                f"{'about the same as' if abs(mid['net']) < 2 else ('above' if mid['net'] > 0 else 'below')} today's.")
-    return txt
+    if mid.get("net") is None:
+        return (f"By about 2050, hotter summers would cut corn yields here by about {abs(mid['yield_change']):.0f}%, "
+                f"partly offset by a longer growing season (already counted).")
+    net = mid["net"]
+    word = "about the same as" if abs(net) < 2 else (f"about {abs(net):.0f}% {'more than' if net > 0 else 'less than'}")
+    return (f"By about 2050, a normal year here would grow {word} today's corn crop. Better seed and farming add "
+            f"about {mid['tech']:.0f}%, extreme heat takes away about {abs(mid['heat']):.0f}%, and a longer warm "
+            f"season gives back about {mid['warm']:.0f}%. Rain, planting dates and pests change little.")
 
 
 def farming_sentence(c: pd.Series) -> str:
@@ -119,14 +136,22 @@ def build(crop: Crop, write: bool = True, fips: list[str] | None = None) -> dict
         for sc, pe, label in TREND:
             r = keys.loc[(f, sc, pe)]
             ok = bool(r["in_data_range"])
-            trend.append({"label": label, "value": float(r["climate_yield_change_pct"]) if ok else None,
-                          "low": float(r["climate_yield_change_pct_low"]) if ok else 0,
-                          "high": float(r["climate_yield_change_pct_high"]) if ok else 0})
-        vals = [abs(t[k]) for t in trend if t["value"] is not None for k in ("value", "low", "high")]
-        vals = [v * 1.15 for v in vals]  # room for the label
-        mid = {"yield_change": trend[0]["value"],
-               "change_txt": f"{trend[0]['value']:+.0f}%" if trend[0]["value"] is not None else "n/a",
-               "net": float(c["projected_change_vs_today_pct"]) if pd.notna(c.get("projected_change_vs_today_pct")) else None}
+            trend.append({"label": label, "ok": ok,
+                          "net": float(r["projected_change_vs_today_pct"]) if ok and pd.notna(r["projected_change_vs_today_pct"]) else None,
+                          "climate": float(r["climate_yield_change_pct"]) if ok else None,
+                          "factors": factor_rows(r) if ok else []})
+        head_r = keys.loc[(f, "ssp245", "mid_century")]
+        fac = trend[0]["factors"]
+        net0 = trend[0]["net"]
+        vals = [abs(x["value"]) for x in fac if x["value"] is not None] + ([abs(net0)] if net0 is not None else [])
+        mid = {"yield_change": trend[0]["climate"], "net": net0,
+               "tech": float(head_r["tech_gain_pct"]) if pd.notna(head_r.get("tech_gain_pct")) else None,
+               "heat": float(head_r["part_edd_pct"]) if trend[0]["ok"] else None,
+               "warm": float(head_r["part_gdd_pct"]) if trend[0]["ok"] else None}
+        if mid["tech"] is None:
+            mid["net"] = None
+        mid["change_txt"] = (f"{mid['net']:+.0f}%" if mid["net"] is not None else
+                             f"{mid['yield_change']:+.0f}%" if mid["yield_change"] is not None else "n/a")
         g = hy_by.get(f)
         hybrids, gap_txt = [], ""
         if g is not None and len(g):
@@ -155,8 +180,8 @@ def build(crop: Crop, write: bool = True, fips: list[str] | None = None) -> dict
                            "according to the USDA's 2019 Food Access Research Atlas."
                            if la is not None and pd.notna(la) else "")
         html = tpl.render(
-            c=c, lede=lede(c, mid), mid=mid, trend=[t for t in trend] if vals else [],
-            chart_max=max(vals) if vals else 1, hybrids=hybrids, gap_txt=gap_txt,
+            c=c, lede=lede(c, mid), mid=mid, trend=trend, factors=fac if c["acres"] else [], net0=net0,
+            chart_max=max(vals) * 1.25 if vals else 1, hybrids=hybrids, gap_txt=gap_txt,
             acres_txt=_round_acres(c["acres"]), fi_txt=f"{fi:.0%}" if pd.notna(fi) else "n/a",
             farming_sentence=farming_sentence(c), fi_sentence=fi_sentence, access_sentence=access_sentence, pantries=pantries, pantry_note=pantry_note, caveats=caveats(c),
             risk_txt=f"{c['crop_risk_score']:.0f}" if pd.notna(c["crop_risk_score"]) else "n/a",

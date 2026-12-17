@@ -1137,6 +1137,26 @@ Why the losses rose (Salem, SSP2-4.5 mid-century): about +36 degree-days above
 together are under 1%, for a net −15%. The trial index's −6% came from monthly
 averages blended with a dryness term that barely moves.
 
+**D-1411 (2026-12-17) — Graphics show every factor, not heat alone.**
+Rahul's point: charts that show only the climate loss make the damage look worse than it is.
+The county reports now lead with the net change versus today. Their main chart has one bar per factor
+(better farming, extreme heat, warmer season, rain, planting, pests; soils listed as "no clear effect"),
+all on one scale, plus the net, and a table gives the same for the four scenario-periods.
+New figures: `risk/factor_breakdown.png` (`docs/figures/phase14_factor_breakdown.png`;
+production-weighted factor effects for four scenarios) and `risk/net_change_map.png`
+(`phase14_net_change_map.png`). The NJ map's second panel is now the net change. In the app,
+the county panel's headline and period chart show the net change, and the NJ table lists net first.
+The paper's Table 2 and Figures 5–6 are updated. The crop-risk score is unchanged: it still
+measures bushels lost to climate, a risk measure.
+
+**D-1412 (2026-12-17) — No falling technology trend.**
+90 counties (mostly Montana and Colorado, where the state slopes are −1.0 and −0.5 bu/acre/yr)
+had a falling weather-adjusted yield line. That most likely reflects shrinking irrigated acreage,
+not technology going backwards, and extrapolating it painted those counties as large losers.
+Projected slopes are floored at 0 (`trend_slope_fitted` keeps the raw value). The headline
+technology gain becomes +29.0% (was +28.6%) and the net +11.9% (was +11.5%) at SSP2-4.5 mid-century.
+Salem is unchanged.
+
 ## Open questions
 
 - **Q-1:** Map the Meal Gap terms of use: can the county file be committed, or

@@ -76,13 +76,14 @@ def county_note(r: pd.Series) -> str:
     else:
         s.append("Almost no grain corn is grown here, so crop risk is low by definition.")
     if r["in_data_range"] and r["acres"] > 0 and pd.notna(r.get("projected_yield_bu")):
-        s.append(f"By mid-century (moderate emissions), hotter summers alone would cut corn yields by about "
-                 f"{-r['climate_yield_change_pct']:.0f}% (climate models range {-r['climate_yield_change_pct_high']:.0f}"
-                 f"–{-r['climate_yield_change_pct_low']:.0f}%).")
-        s.append(f"Better seed and farming have been adding about {r['trend_slope_bu_per_year']:.1f} bushels per acre "
-                 f"a year; if that continues, a typical year would yield about {r['projected_yield_bu']:.0f} bushels "
-                 f"per acre after the heat loss, {'up' if r['projected_change_vs_today_pct'] >= 0 else 'down'} "
-                 f"{abs(r['projected_change_vs_today_pct']):.0f}% from about {r['trend_yield_today_bu']:.0f} today.")
+        net = r["projected_change_vs_today_pct"]
+        s.append(f"By mid-century (moderate emissions), a normal year would yield about {r['projected_yield_bu']:.0f} "
+                 f"bushels per acre, {'up' if net >= 0 else 'down'} {abs(net):.0f}% from about "
+                 f"{r['trend_yield_today_bu']:.0f} today. Better seed and farming add about {r['tech_gain_pct']:.0f}%, "
+                 f"extreme heat takes away about {abs(r['part_edd_pct']):.0f}%, a longer warm season gives back about "
+                 f"{r['part_gdd_pct']:.0f}%, and rain, planting and pests together change it by under 1% "
+                 f"(climate part: models range {-r['climate_yield_change_pct_high']:.0f}–"
+                 f"{-r['climate_yield_change_pct_low']:.0f}% loss).")
     elif r["in_data_range"]:
         s.append(f"By mid-century (moderate emissions), hotter summers would cut corn yields by about "
                  f"{-r['climate_yield_change_pct']:.0f}% (climate models range {-r['climate_yield_change_pct_high']:.0f}"
@@ -150,7 +151,7 @@ def plot_nj(head: pd.DataFrame, sites: pd.DataFrame, path) -> None:
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     g = gpd.read_file(PROCESSED_DIR / "counties.gpkg")
-    g = g[g["state_fips"] == "34"].merge(head[["fips", "fi_rate", "acres", "climate_yield_change_pct"]], on="fips")
+    g = g[g["state_fips"] == "34"].merge(head[["fips", "fi_rate", "acres", "projected_change_vs_today_pct"]], on="fips")
     g = g.to_crs(3424)  # NJ State Plane
     fig, axes = plt.subplots(1, 2, figsize=(10, 7), dpi=150)
     g.plot(ax=axes[0], column="fi_rate", cmap="Blues", legend=True, edgecolor="#555", lw=0.4,
@@ -163,9 +164,14 @@ def plot_nj(head: pd.DataFrame, sites: pd.DataFrame, path) -> None:
         axes[0].scatter(sp.x, sp.y, marker="^", s=14, color="#c0392b", label="food bank / pantry (verified)")
     axes[0].legend(loc="lower right", fontsize=6, frameon=False)
     axes[0].set_title("Food insecurity, corn and food sites", fontsize=9)
-    g.plot(ax=axes[1], column="climate_yield_change_pct", cmap="OrRd_r", legend=True, edgecolor="#555", lw=0.4,
-           legend_kwds={"shrink": 0.5, "label": "corn yield change, average hybrid (%)"})
-    axes[1].set_title("Projected corn yield change, SSP2-4.5 mid-century", fontsize=9)
+    from matplotlib.colors import TwoSlopeNorm
+    g.plot(ax=axes[1], color="#ecebe6", edgecolor="#555", lw=0.4)
+    has = g["projected_change_vs_today_pct"].notna()
+    g[has].plot(ax=axes[1], column="projected_change_vs_today_pct", cmap="RdYlGn", norm=TwoSlopeNorm(0, -30, 30),
+                legend=True, edgecolor="#555", lw=0.4,
+                legend_kwds={"shrink": 0.5, "label": "corn yield vs today, all factors (%)"})
+    axes[1].set_title("Corn yield around 2050 vs today (moderate emissions):\nbetter farming, heat, warmth, rain, "
+                      "planting and pests combined", fontsize=9)
     for ax in axes:
         ax.set_axis_off()
     for _, r in g.iterrows():
