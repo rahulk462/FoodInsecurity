@@ -41,13 +41,15 @@
 
 <div class="grid">
   <div class="stat"><b>{{ acres_txt }}</b><span>acres of grain corn harvested each year</span></div>
-  <div class="stat"><b class="{{ 'bad' if mid.yield_change is not none and mid.yield_change < -0.5 else '' }}">{{ mid.change_txt }}</b><span>change in corn yield by about 2050, if emissions stay moderate</span></div>
+  <div class="stat"><b class="{{ 'bad' if mid.yield_change is not none and mid.yield_change < -0.5 else '' }}">{{ mid.change_txt }}</b><span>corn yield lost to hotter summers by about 2050, if emissions stay moderate</span></div>
   <div class="stat"><b>{{ fi_txt }}</b><span>of residents could not always afford enough food ({{ c.data_year }})</span></div>
 </div>
 
-<h2>How the risk grows over time</h2>
+<h2>Better farming vs hotter summers</h2>
+{% if farming_sentence %}<p>{{ farming_sentence }}</p>{% endif %}
+<h2>How the heat risk grows over time</h2>
 {% if trend %}
-<p>Each bar is the expected drop (or gain) in corn yield for a typical variety, compared with 1991–2020. The thin line shows the range across six climate models.</p>
+<p>Each bar is the share of corn yield lost to the changed climate, compared with what the same farms would grow in the weather of 2000–2025. The thin line shows the range across six climate models.</p>
 <svg viewBox="0 0 700 {{ 34 * trend|length + 10 }}" width="100%" role="img" aria-label="Yield change by period and emissions path">
   {% set x0 = 240 %}{% set scale = 380 / chart_max %}
   <line x1="{{ x0 }}" y1="4" x2="{{ x0 }}" y2="{{ 34 * trend|length + 4 }}" stroke="#999"/>
@@ -59,17 +61,17 @@
   <line x1="{{ x0 + lo * scale }}" x2="{{ x0 + hi * scale }}" y1="{{ y + 11 }}" y2="{{ y + 11 }}" stroke="#1d2a2a" stroke-width="1.5"/>
   <text x="{{ x0 + ([a, hi]|max) * scale + 6 }}" y="{{ y + 15 }}">{{ '%+.0f' % t.value }}%</text>
   {% else %}
-  <text x="{{ x0 + 8 }}" y="{{ y + 15 }}" fill="#5d6b6b">not estimated: beyond what the field trials covered</text>
+  <text x="{{ x0 + 8 }}" y="{{ y + 15 }}" fill="#5d6b6b">not estimated: hotter than any US corn county in 2000–2025</text>
   {% endif %}
   {% endfor %}
 </svg>
 {% else %}
-<p>We could not estimate corn yields here: the projected climate is hotter or drier than any of the field trials, and we do not guess beyond the data.</p>
+<p>We could not estimate corn yields here: the projected summers are hotter than any US corn county saw in 2000–2025, and we do not guess beyond the data.</p>
 {% endif %}
 
 <h2>Which corn varieties hold up best</h2>
 {% if hybrids %}
-<p>Projected average yield around 2050 (moderate emissions), in tons per hectare. The range covers ordinary good and bad years.</p>
+<p>Projected average yield around 2050 (moderate emissions), in tons per hectare, from the field trials. These numbers compare varieties in the same future climate and leave out the yearly gains from better farming. The range covers ordinary good and bad years.</p>
 <table>
   <tr><th>Variety (test cross)</th><th>Group</th><th>Typical yield</th><th>Bad year – good year</th></tr>
   {% for h in hybrids %}
@@ -98,7 +100,7 @@
 </ul>
 
 <footer>
-  Sources: Genomes to Fields maize trials 2014–2024; LOCA2 climate projections (six models); USDA NASS county corn statistics; County Health Rankings (Feeding America Map the Meal Gap {{ c.data_year }}); USDA ERS Food Access Research Atlas 2019. Scores: crop risk {{ risk_txt }} of 100; overlap with food insecurity {{ overlap_txt }} of 100. Method details: docs/methods.md, decisions D-201 to D-1206. Generated {{ generated }}.
+  Sources: Genomes to Fields maize trials 2014–2024; USDA NASS county corn yields 2000–2025 and Crop Progress planting dates; NOAA nClimGrid daily county weather; LOCA2 climate projections (six models); USDA NASS county corn statistics; County Health Rankings (Feeding America Map the Meal Gap {{ c.data_year }}); USDA ERS Food Access Research Atlas 2019. Scores: crop risk {{ risk_txt }} of 100; overlap with food insecurity {{ overlap_txt }} of 100. Method details: docs/methods.md, decisions D-201 to D-1409. Generated {{ generated }}.
 </footer>
 </main>
 </body>

@@ -23,7 +23,7 @@ function Legend({ layer, region }) {
       <div style={{ marginTop: 6 }}><b>Height:</b> corn crop-risk score</div>
       <div style={{ marginTop: 4 }}>
         <span style={{ display: "inline-block", width: 10, height: 10, background: `rgb(${OUT_OF_RANGE.join(",")})`, marginRight: 6 }} />
-        climate beyond the field trials (not projected)
+        summers hotter than any US corn county in 2000–2025 (not projected)
       </div>
     </div>
   );
@@ -104,7 +104,7 @@ export default function CountyMap({ region = "us", sites = [] }) {
           Food insecure: {pct(hover.p.fi)}<br />
           Low income, far from a supermarket: {pct(hover.p.la)}<br />
           Crop risk: {hover.p["i" + scen] === 0 ? "not projected" : num(hover.p["r" + scen])}<br />
-          Yield change: {hover.p["y" + scen] == null ? "–" : signed(hover.p["y" + scen]) + "%"}<br />
+          Yield lost to climate: {hover.p["y" + scen] == null ? "–" : signed(hover.p["y" + scen]) + "%"}<br />
           Corn: {num(hover.p.ac)} acres
         </div>
       )}

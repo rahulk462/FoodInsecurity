@@ -18,6 +18,7 @@ STEPS: dict[str, tuple[str, str, int]] = {
     "stress": ("resilient_roots.envs.stress", "build", 4),
     "models": ("resilient_roots.models.gp", "run", 5),
     "resilience": ("resilient_roots.genomics.resilience", "build", 6),
+    "trend": ("resilient_roots.risk.trend", "build", 14),  # tech trend + farm weather model (D-14xx), feeds risk
     "risk": ("resilient_roots.risk.county", "project", 7),
     "overlay": ("resilient_roots.risk.overlay", "build", 8),
     "nj": ("resilient_roots.nj.layer", "build", 9),

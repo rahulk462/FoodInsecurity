@@ -32,14 +32,14 @@ export default function NJView() {
         )}
         <div style={{ overflowX: "auto" }}>
           <table className="t">
-            <thead><tr><th>County</th><th>Corn acres</th><th>Hot days at flowering (now → 2050)</th><th>Water shortfall, mm (now → 2050)</th><th>Yield change</th><th>Food insecure</th><th>Low income, far from a supermarket</th><th>Overlap</th><th>What the data shows</th></tr></thead>
+            <thead><tr><th>County</th><th>Corn acres</th><th>Hot days at flowering (now → 2050)</th><th>Water shortfall, mm (now → 2050)</th><th>Yield lost to climate</th><th>Net vs today, with better farming</th><th>Food insecure</th><th>Low income, far from a supermarket</th><th>Overlap</th><th>What the data shows</th></tr></thead>
             <tbody>
               {rows.map((c) => (
                 <tr key={c.fips}>
                   <td><b>{c.name}</b></td><td className="n">{num(c.acres)}</td>
                   <td className="n">{num(c.heat0, 1)} → {num(c.heat, 1)}</td>
                   <td className="n">{num(c.def0)} → {num(c.def)}</td>
-                  <td className="n">{signed(c.y, 1)}%</td><td className="n">{pct(c.fi)}</td>
+                  <td className="n">{signed(c.y, 1)}%</td><td className="n">{c.net == null ? "–" : signed(c.net, 0) + "%"}</td><td className="n">{pct(c.fi)}</td>
                   <td className="n">{pct(c.la)}</td>
                   <td className="n">{num(c.overlap)}</td>
                   <td className="small" style={{ minWidth: 280 }}>{c.note}</td>

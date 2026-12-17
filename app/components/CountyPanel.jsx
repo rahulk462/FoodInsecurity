@@ -27,6 +27,34 @@ function TrendChart({ trend }) {
   );
 }
 
+function FarmingVsHeat({ t, slope }) {
+  if (!t || !t.in || t.today == null || t.proj == null) return null;
+  const W = 340, x0 = 150, max = Math.max(t.today, t.tech, t.phi ?? 0) * 1.08, sc = (W - x0 - 44) / max;
+  const rows = [
+    { l: "today (normal year)", v: t.today, c: "#5f6b69" },
+    { l: "better farming only", v: t.tech, c: "#3c7a4a" },
+    { l: "farming + hotter summers", v: t.proj, c: "#b4491f", lo: t.plo, hi: t.phi },
+  ];
+  return (
+    <>
+      <svg viewBox={`0 0 ${W} ${rows.length * 24 + 6}`} width="100%" role="img" aria-label="Corn yield today, with better farming, and with climate">
+        {rows.map((r, i) => {
+          const y = 4 + i * 24;
+          return (
+            <g key={r.l}>
+              <text x={0} y={y + 13} fontSize="11">{r.l}</text>
+              <rect x={x0} y={y + 3} width={r.v * sc} height={13} fill={r.c} opacity=".85" />
+              {r.lo != null && <line x1={x0 + r.lo * sc} x2={x0 + r.hi * sc} y1={y + 9.5} y2={y + 9.5} stroke="#1c2626" strokeWidth="1.3" />}
+              <text x={x0 + Math.max(r.v, r.hi ?? 0) * sc + 4} y={y + 13} fontSize="11">{num(r.v)}</text>
+            </g>);
+        })}
+      </svg>
+      <p className="small muted" style={{ marginTop: 2 }}>Bushels per acre. Better seed and methods have added about {num(slope, 1)} bu/acre a year since 2000;
+        we assume that continues. Net change vs today: {signed(t.net)}%.</p>
+    </>
+  );
+}
+
 function HybridChart({ rows }) {
   if (!rows || !rows.length) return <p className="small muted">No variety projections here: the climate is beyond what the trials covered.</p>;
   const lo = Math.min(...rows.map((r) => r.lo)), hi = Math.max(...rows.map((r) => r.hi));
@@ -63,15 +91,17 @@ export default function CountyPanel({ fips, scen, onClose }) {
       <h2>{d.name} County</h2>
       <div className="stats">
         <div className="stat"><b>{num(d.acres)}</b><span>acres of grain corn</span></div>
-        <div className="stat"><b>{t.in ? signed(t.y) + "%" : "–"}</b><span>yield change, {label}</span></div>
+        <div className="stat"><b>{t.in ? signed(t.y) + "%" : "–"}</b><span>yield lost to hotter summers, {label}</span></div>
         <div className="stat"><b>{pct(d.fi)}</b><span>food insecure ({d.fi_year})</span></div>
         <div className="stat"><b>{pct(d.la)}</b><span>low income and far from a supermarket (USDA 2019)</span></div>
       </div>
       {d.note && <p className="small">{d.note}</p>}
-      <h3 style={{ fontSize: 15, marginBottom: 2 }}>Stress projection</h3>
-      <p className="small muted" style={{ marginTop: 0 }}>Change in corn yield for a typical variety vs 1991–2020; line = range across 6 climate models.</p>
+      <h3 style={{ fontSize: 15, marginBottom: 2 }}>Better farming vs hotter summers</h3>
+      <FarmingVsHeat t={t} slope={d.slope} />
+      <h3 style={{ fontSize: 15, marginBottom: 2 }}>Climate effect</h3>
+      <p className="small muted" style={{ marginTop: 0 }}>Share of corn yield lost to the changed climate vs 2000–2025 weather, from real farm yields; line = range across 6 climate models.</p>
       <TrendChart trend={d.trend} />
-      {t.in && <p className="small muted">Around flowering: {num(t.heat, 1)} days above 35 °C and a {num(t.deficit)} mm water shortfall in an average year ({label}).</p>}
+      {t.in && t.dhot != null && <p className="small muted">About {num(t.dhot, 0)} more days above 35 °C each growing season ({label}). The field-trial estimate for the same climate is {signed(t.ytrial)}%.</p>}
       <h3 style={{ fontSize: 15, marginBottom: 2 }}>Best and worst varieties</h3>
       <p className="small muted" style={{ marginTop: 0 }}>Projected yield ({label}); dot = typical year, line = bad to good year.</p>
       <HybridChart rows={d.hybrids[scen]} />

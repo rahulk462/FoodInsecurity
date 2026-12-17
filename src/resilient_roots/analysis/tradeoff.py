@@ -286,9 +286,10 @@ def side_checks(crop: Crop) -> dict:
     fa = pd.read_parquet(PROCESSED_DIR / "food_access.parquet")
     rows = []
     for (sc, pe), g in ov[ov["in_trial_range"] & (ov["acres"] > 0)].groupby(["scenario", "period"]):
-        g = g.merge(fa[["fips", "la_lowinc_share"]], on="fips", how="left").dropna(
-            subset=["la_lowinc_share", "fi_rate"])
-        loss = -g["yield_change_pct_avg_hybrid"]
+        if "la_lowinc_share" not in g.columns:  # the overlay already carries it since Phase 8 (PR 19)
+            g = g.merge(fa[["fips", "la_lowinc_share"]], on="fips", how="left")
+        g = g.dropna(subset=["la_lowinc_share", "fi_rate"])
+        loss = -g["trial_yield_change_pct"]
         dm = lambda v, st=g["state_abbr"]: v - v.groupby(st).transform("mean")
         for var in ["la_lowinc_share", "fi_rate"]:
             rho = stats.spearmanr(loss, g[var])
